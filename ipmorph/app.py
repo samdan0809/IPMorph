@@ -32,6 +32,7 @@ class Application:
         web_cfg = self.config.web_settings()
         self.host = host if host is not None else web_cfg["host"]
         self.port = int(port if port is not None else web_cfg["port"])
+        self.public_port = self._parse_public_port()
         self.log = LogBus(self.paths.log_dir)
         env_password = password or os.environ.get("IPMORPH_ADMIN_PASSWORD")
         self.auth = AuthManager(self.paths.admin_password_file, env_password=env_password)
@@ -48,6 +49,17 @@ class Application:
         self._thread: threading.Thread | None = None
         self._stopped = False
 
+    @staticmethod
+    def _parse_public_port() -> int | None:
+        raw = (os.environ.get("IPMORPH_PUBLIC_PORT") or "").strip()
+        if not raw:
+            return None
+        try:
+            port = int(raw)
+        except ValueError:
+            return None
+        return port if 1 <= port <= 65535 else None
+
     @property
     def bound_port(self) -> int | None:
         if self.httpd is not None:
@@ -59,7 +71,7 @@ class Application:
 
     @property
     def url(self) -> str:
-        port = self.bound_port or self.port
+        port = self.public_port or self.bound_port or self.port
         host = "127.0.0.1" if self.host in ("0.0.0.0", "::") else self.host
         return f"http://{host}:{port}"
 

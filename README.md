@@ -48,7 +48,8 @@ docker compose logs ipmorph       # 查看首次启动自动生成的管理员�
 | --- | --- | --- |
 | `IPMORPH_ADMIN_PASSWORD` | 管理员密码；留空则首次启动自动生成并打印到日志 | 空 |
 | `IPMORPH_BIND_IP` | 宿主机端口映射绑定的地址；改为 `0.0.0.0` 表示对外监听（建议配合 HTTPS 反向代理） | `127.0.0.1` |
-| `IPMORPH_HOST_PORT` | 宿主机映射端口 | `8585` |
+| `IPMORPH_HOST_PORT` | 宿主机映射端口（启动横幅与日志会自动显示该端口） | `8585` |
+| `IPMORPH_PORT` | 容器内监听端口；一般保持默认即可 | `8585` |
 | `IPMORPH_IMAGE_TAG` | GHCR 镜像标签（如 `latest` 或固定版本 `1.0.0`） | `latest` |
 | `TZ` | 容器时区 | `Asia/Shanghai` |
 
@@ -68,6 +69,8 @@ docker run -d --name ipmorph --restart unless-stopped \
   ghcr.io/samdan0809/ipmorph:latest
 ```
 
+如修改了 `-p` 中冒号前的宿主机端口（例如 `-p 127.0.0.1:9000:8585`），可同时添加 `-e IPMORPH_PUBLIC_PORT=9000`，启动横幅与日志会显示该访问端口（Docker Compose 方式已自动传入）。
+
 ### 方式三：Docker Compose 本地构建（不使用预构建镜像）
 
 ```bash
@@ -78,7 +81,7 @@ docker compose up -d --build      # 本地构建并启动（镜像名与 GHCR �
 docker compose logs ipmorph
 ```
 
-容器内部固定监听 `0.0.0.0:8585`，数据目录为 `/data`；容器以非 root 用户 `ipmorph`（uid/gid `1000`）运行，开启 `no-new-privileges`，并内置基于 `GET /healthz` 的 `HEALTHCHECK`。
+容器内默认监听 `0.0.0.0:8585`（可通过 `IPMORPH_PORT` 修改），数据目录为 `/data`；容器以非 root 用户 `ipmorph`（uid/gid `1000`）运行，开启 `no-new-privileges`，并内置基于 `GET /healthz` 的 `HEALTHCHECK`。
 
 ### 常用运维命令
 
@@ -125,6 +128,7 @@ server {
 | --- | --- | --- |
 | `IPMORPH_HOST` | 容器内监听地址 | `0.0.0.0`（Dockerfile 中设置） |
 | `IPMORPH_PORT` | 容器内监听端口 | `8585` |
+| `IPMORPH_PUBLIC_PORT` | 启动横幅与日志中显示的访问端口（仅影响显示，不改变监听端口）；使用 `-p` 映射到非 8585 宿主机端口时设置为宿主机端口 | 与 `IPMORPH_PORT` 相同 |
 | `IPMORPH_DATA_DIR` | 容器内数据目录 | `/data` |
 | `IPMORPH_ADMIN_PASSWORD` | 管理员密码（可选） | 空，自动生成 |
 | `TZ` | 时区 | `Asia/Shanghai` |
@@ -356,7 +360,7 @@ Manifest 字段：
 python3 -m unittest discover -s tests -v
 ```
 
-测试覆盖静态审计与配置校验、audit hook 沙箱与端到端逃逸拦截、监听器、阿里云防火墙插件、10 款通知插件、9 款 DDNS 插件（含签名算法校验）、Web API 安全与交互流程，共 124 项。
+测试覆盖静态审计与配置校验、audit hook 沙箱与端到端逃逸拦截、监听器、阿里云防火墙插件、10 款通知插件、9 款 DDNS 插件（含签名算法校验）、Web API 安全与交互流程，共 125 项。
 
 ## 常见问题
 

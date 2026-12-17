@@ -142,6 +142,37 @@ class AuthManagerTests(unittest.TestCase):
             self.assertIsNone(auth.get_session(token))
 
 
+class PublicPortDisplayTests(unittest.TestCase):
+    def test_banner_url_uses_public_port_env(self):
+        old = os.environ.get("IPMORPH_PUBLIC_PORT")
+        self.addCleanup(
+            lambda: os.environ.__setitem__("IPMORPH_PUBLIC_PORT", old) if old is not None else os.environ.pop("IPMORPH_PUBLIC_PORT", None)
+        )
+        with tempfile.TemporaryDirectory() as td:
+            os.environ["IPMORPH_PUBLIC_PORT"] = "9000"
+            app = Application(
+                project_root=ROOT,
+                data_dir=Path(td) / "data",
+                host="0.0.0.0",
+                port=8585,
+                password="pw",
+                fetcher_factory=lambda cfg: QueueFetcher(["113.116.50.146"]),
+            )
+            self.assertEqual(app.port, 8585)
+            self.assertEqual(app.url, "http://127.0.0.1:9000")
+            os.environ["IPMORPH_PUBLIC_PORT"] = "not-a-port"
+            app2 = Application(
+                project_root=ROOT,
+                data_dir=Path(td) / "data2",
+                host="0.0.0.0",
+                port=8585,
+                password="pw",
+                fetcher_factory=lambda cfg: QueueFetcher(["113.116.50.146"]),
+            )
+            self.assertIsNone(app2.public_port)
+            self.assertEqual(app2.url, "http://127.0.0.1:8585")
+
+
 class WebApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
