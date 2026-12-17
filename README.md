@@ -15,13 +15,27 @@
 
 | 方式 | 适用场景 | 说明 |
 | --- | --- | --- |
-| **Docker Compose（推荐）** | 服务器、NAS、VPS、长期运行 | 一条命令构建并启动，数据持久化在命名卷 `ipmorph-data`，见下文 |
-| **Docker Run** | 不使用 Compose 的环境 | 单条 `docker run` 命令，需手动指定端口映射与数据卷 |
+| **Docker Compose（推荐）** | 服务器、NAS、VPS、长期运行 | 从 GitHub 克隆源码后本地构建并启动，数据持久化在命名卷 `ipmorph-data`，见下文 |
+| **Docker Run** | 不使用 Compose 的环境 | 在克隆的仓库目录中本地 `docker build` 后单条 `docker run`，需手动指定端口映射与数据卷 |
 | **直接运行 Python** | 本机快速试用、二次开发 | 只需 Python 3.9+，无需 `pip install` |
 
 ## Docker 部署（推荐）
 
-要求：已安装 Docker 与 Docker Compose v2（`docker compose version` 可正常输出）。镜像基于 `python:3.12-slim-bookworm`，仅依赖 Python 标准库，无需额外安装依赖。
+要求：已安装 Docker 与 Docker Compose v2（`docker compose version` 可正常输出），以及可访问 GitHub。镜像基于 `python:3.12-slim-bookworm`，仅依赖 Python 标准库，无需额外安装依赖。
+
+> **镜像说明**：本项目**未在 Docker Hub / GHCR 发布预构建镜像**，也没有 `docker pull` 步骤。请先从 GitHub 克隆仓库，再用仓库内的 `Dockerfile` 在本地构建镜像 `ipmorph:latest`；首次构建会自动拉取基础镜像 `python:3.12-slim-bookworm`。
+
+### 快速部署（完整命令）
+
+```bash
+git clone https://github.com/samdan0809/IPMorph.git
+cd IPMorph
+cp .env.example .env              # 可选：编辑管理员密码、端口、绑定地址等
+docker compose up -d --build      # 本地构建镜像 ipmorph:latest 并启动容器
+docker compose logs ipmorph       # 查看首次启动自动生成的管理员密码
+```
+
+启动后访问 `http://127.0.0.1:8585`。以下为各步骤详细说明。
 
 ### 1. 获取代码
 
@@ -100,7 +114,11 @@ server {
 
 ### 使用 Docker Run（不使用 Compose）
 
+在已克隆的仓库目录（含 `Dockerfile`）中执行，先本地构建镜像再运行：
+
 ```bash
+git clone https://github.com/samdan0809/IPMorph.git
+cd IPMorph
 docker build -t ipmorph:latest .
 docker run -d --name ipmorph --restart unless-stopped \
   --security-opt no-new-privileges:true \
