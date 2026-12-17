@@ -15,40 +15,33 @@
 
 | 方式 | 适用场景 | 说明 |
 | --- | --- | --- |
-| **Docker Compose（推荐）** | 服务器、NAS、VPS、长期运行 | 从 GitHub 克隆源码后本地构建并启动，数据持久化在命名卷 `ipmorph-data`，见下文 |
-| **Docker Run** | 不使用 Compose 的环境 | 在克隆的仓库目录中本地 `docker build` 后单条 `docker run`，需手动指定端口映射与数据卷 |
+| **Docker Compose + GHCR 镜像（推荐）** | 服务器、NAS、VPS、长期运行 | 拉取 GitHub Actions 自动发布的多架构镜像，数据持久化在命名卷 `ipmorph-data` |
+| **Docker Run + GHCR 镜像** | 不想克隆仓库 | 一条命令直接拉取并运行 GHCR 镜像 |
+| **Docker Compose 本地构建** | 二次开发或无法访问 GHCR | 克隆源码后使用仓库内 `Dockerfile` 本地构建 |
 | **直接运行 Python** | 本机快速试用、二次开发 | 只需 Python 3.9+，无需 `pip install` |
 
 ## Docker 部署（推荐）
 
-要求：已安装 Docker 与 Docker Compose v2（`docker compose version` 可正常输出），以及可访问 GitHub。镜像基于 `python:3.12-slim-bookworm`，仅依赖 Python 标准库，无需额外安装依赖。
+要求：已安装 Docker 与 Docker Compose v2（`docker compose version` 可正常输出）。
 
-> **镜像说明**：本项目**未在 Docker Hub / GHCR 发布预构建镜像**，也没有 `docker pull` 步骤。请先从 GitHub 克隆仓库，再用仓库内的 `Dockerfile` 在本地构建镜像 `ipmorph:latest`；首次构建会自动拉取基础镜像 `python:3.12-slim-bookworm`。
+### 镜像说明（GHCR）
 
-### 快速部署（完整命令）
+仓库通过 GitHub Actions 工作流 `.github/workflows/docker-publish.yml` 自动构建并发布多架构镜像（`linux/amd64`、`linux/arm64`）：
+
+- 镜像地址：`ghcr.io/samdan0809/ipmorph:latest`
+- 自动触发：推送到 `main` 分支、推送 `v*` 标签（如 `v1.0.0` 生成 `1.0.0`、`1.0`、`latest`），或在 Actions 页面手动触发 `Publish Docker image`
+- **首次发布后**，请到 GitHub Packages 页面（<https://github.com/samdan0809?tab=packages>）将 `ipmorph` 包可见性设为 **Public**（Package settings → Change visibility → Public），否则匿名 `docker pull` 会被拒绝，需要先 `docker login ghcr.io`
+- 镜像基于 `python:3.12-slim-bookworm`，应用仅依赖 Python 标准库
+
+### 方式一：Docker Compose + GHCR 镜像（推荐）
 
 ```bash
 git clone https://github.com/samdan0809/IPMorph.git
 cd IPMorph
-cp .env.example .env              # 可选：编辑管理员密码、端口、绑定地址等
-docker compose up -d --build      # 本地构建镜像 ipmorph:latest 并启动容器
+cp .env.example .env              # 可选：编辑管理员密码、端口、绑定地址、镜像标签
+docker compose pull               # 拉取 ghcr.io/samdan0809/ipmorph:latest
+docker compose up -d
 docker compose logs ipmorph       # 查看首次启动自动生成的管理员密码
-```
-
-启动后访问 `http://127.0.0.1:8585`。以下为各步骤详细说明。
-
-### 1. 获取代码
-
-```bash
-git clone https://github.com/samdan0809/IPMorph.git
-cd IPMorph
-```
-
-### 2. 配置环境变量（可选）
-
-```bash
-cp .env.example .env
-# 按需编辑 .env：设置管理员密码、宿主机绑定地址、端口、时区
 ```
 
 `.env` 可配置项：
@@ -58,38 +51,71 @@ cp .env.example .env
 | `IPMORPH_ADMIN_PASSWORD` | 管理员密码；留空则首次启动自动生成并打印到日志 | 空 |
 | `IPMORPH_BIND_IP` | 宿主机端口映射绑定的地址；改为 `0.0.0.0` 表示对外监听（建议配合 HTTPS 反向代理） | `127.0.0.1` |
 | `IPMORPH_HOST_PORT` | 宿主机映射端口 | `8585` |
+| `IPMORPH_IMAGE_TAG` | GHCR 镜像标签（如 `latest` 或固定版本 `1.0.0`） | `latest` |
 | `TZ` | 容器时区 | `Asia/Shanghai` |
 
-### 3. 构建并启动
+启动后浏览器打开 `http://127.0.0.1:8585`，使用日志中的管理员密码登录（若在 `.env` 中设置了 `IPMORPH_ADMIN_PASSWORD`，则使用该密码）。首次启动会在命名数据卷 `ipmorph-data`（挂载到容器 `/data`）中生成 `admin_password.txt` 以及配置、插件、日志数据，重启或重建容器后保持不变。
+
+若 `docker compose pull` 提示 `unauthorized` / `denied`，说明 `ipmorph` 包仍是私有：到 GitHub Packages 页面将可见性改为 Public，或先执行 `echo <TOKEN> | docker login ghcr.io -u samdan0809 --password-stdin`（Token 需 `read:packages`）。
+
+### 方式二：Docker Run + GHCR 镜像（无需克隆仓库）
 
 ```bash
-docker compose up -d --build
+docker run -d --name ipmorph --restart unless-stopped \
+  --security-opt no-new-privileges:true \
+  -p 127.0.0.1:8585:8585 \
+  -v ipmorph-data:/data \
+  -e TZ=Asia/Shanghai \
+  -e IPMORPH_ADMIN_PASSWORD='你的强密码' \
+  ghcr.io/samdan0809/ipmorph:latest
 ```
 
-### 4. 查看管理员密码并访问
+### 方式三：Docker Compose 本地构建（不使用预构建镜像）
 
 ```bash
+git clone https://github.com/samdan0809/IPMorph.git
+cd IPMorph
+cp .env.example .env              # 可选
+docker compose up -d --build      # 本地构建并启动（镜像名与 GHCR 相同，仅存在于本机）
 docker compose logs ipmorph
 ```
 
-日志中会打印 `管理员密码 : ...`（首次启动自动生成）。浏览器打开 `http://127.0.0.1:8585`，使用该密码登录；若在 `.env` 中设置了 `IPMORPH_ADMIN_PASSWORD`，则使用该密码。
+容器内部固定监听 `0.0.0.0:8585`，数据目录为 `/data`；容器以非 root 用户 `ipmorph`（uid/gid `1000`）运行，开启 `no-new-privileges`，并内置基于 `GET /healthz` 的 `HEALTHCHECK`。
 
-首次启动会在命名数据卷 `ipmorph-data`（挂载到容器 `/data`）中生成 `admin_password.txt` 以及配置、插件、日志数据，重启或重建容器后保持不变。
-
-### 5. 常用运维命令
+### 常用运维命令
 
 ```bash
 docker compose ps                  # 查看运行状态与健康状态
 docker compose logs -f ipmorph     # 跟踪日志
 docker compose restart             # 重启
-# 更新版本（拉取最新代码后重新构建，数据卷保留）
+# 更新到最新 GHCR 镜像（数据卷保留）
+docker compose pull
+docker compose up -d
+# 本地构建方式更新
 git pull
 docker compose up -d --build
 docker compose down                # 停止并移除容器（保留 ipmorph-data 数据卷）
 docker compose down -v             # 停止并删除数据卷（会清空配置、插件、密钥与日志，慎用）
 ```
 
-### 6. 对外提供访问（HTTPS 反向代理）
+### 发布新镜像版本（GitHub Actions）
+
+工作流 `.github/workflows/docker-publish.yml` 在以下情况自动构建并推送 `linux/amd64` + `linux/arm64` 镜像到 GHCR：
+
+- 推送到 `main` 分支：更新 `latest`
+- 推送 `v*` 标签（例如 `v1.0.0`）：生成 `1.0.0`、`1.0` 与 `latest`
+- 在 GitHub 仓库 **Actions → Publish Docker image → Run workflow** 手动触发
+
+发布新版本示例：
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+工作流使用内置 `GITHUB_TOKEN` 登录 GHCR（`permissions: packages: write`），无需配置任何 Secret。
+
+### 对外提供访问（HTTPS 反向代理）
 
 默认只将容器端口映射到宿主机 `127.0.0.1:8585`，仅本机可访问。如需局域网或公网访问，推荐保持该绑定并在同机前置 Nginx / Caddy 等 HTTPS 反向代理（或使用内网穿透 / Cloudflare Tunnel 等）；如果反向代理运行在其他主机或容器中，可在 `.env` 中设置 `IPMORPH_BIND_IP=0.0.0.0`。
 
@@ -112,26 +138,7 @@ server {
 }
 ```
 
-### 使用 Docker Run（不使用 Compose）
-
-在已克隆的仓库目录（含 `Dockerfile`）中执行，先本地构建镜像再运行：
-
-```bash
-git clone https://github.com/samdan0809/IPMorph.git
-cd IPMorph
-docker build -t ipmorph:latest .
-docker run -d --name ipmorph --restart unless-stopped \
-  --security-opt no-new-privileges:true \
-  -p 127.0.0.1:8585:8585 \
-  -v ipmorph-data:/data \
-  -e TZ=Asia/Shanghai \
-  -e IPMORPH_ADMIN_PASSWORD='你的强密码' \
-  ipmorph:latest
-```
-
-容器内部固定监听 `0.0.0.0:8585`，数据目录为 `/data`；容器以非 root 用户 `ipmorph`（uid/gid `1000`）运行，开启 `no-new-privileges`，并内置基于 `GET /healthz` 的 `HEALTHCHECK`。
-
-容器支持的环境变量：
+### 容器环境变量
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
@@ -387,6 +394,9 @@ Manifest 字段：
 ├── docker-compose.yml          # Docker Compose 部署
 ├── .env.example                # Compose 环境变量示例
 ├── .dockerignore
+├── .github/
+│   └── workflows/
+│       └── docker-publish.yml  # GitHub Actions：自动构建并发布 GHCR 镜像
 ├── ipmorph/
 │   ├── app.py                  # 应用装配（监听器 + 插件管理器 + Web）
 │   ├── config.py               # 核心配置管理

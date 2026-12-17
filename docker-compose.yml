@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ipmorph:latest
+    image: ghcr.io/samdan0809/ipmorph:${IPMORPH_IMAGE_TAG:-latest}
     container_name: ipmorph
     restart: unless-stopped
     ports:
