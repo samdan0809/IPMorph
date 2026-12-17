@@ -16,7 +16,7 @@
 
 | 方式 | 适用场景 | 说明 |
 | --- | --- | --- |
-| **Docker Compose + GHCR 镜像（推荐）** | 服务器、NAS、VPS、长期运行 | 拉取 GitHub Actions 自动发布的多架构镜像，数据持久化在命名卷 `ipmorph-data` |
+| **Docker Compose + GHCR 镜像（推荐）** | 服务器、NAS、VPS、长期运行 | 拉取预构建的多架构镜像，数据持久化在命名卷 `ipmorph-data` |
 | **Docker Run + GHCR 镜像** | 不想克隆仓库 | 一条命令直接拉取并运行 GHCR 镜像 |
 | **Docker Compose 本地构建** | 二次开发或无法访问 GHCR | 克隆源码后使用仓库内 `Dockerfile` 本地构建 |
 | **直接运行 Python** | 本机快速试用、二次开发 | 只需 Python 3.9+，无需 `pip install` |
@@ -27,12 +27,9 @@
 
 ### 镜像说明（GHCR）
 
-仓库通过 GitHub Actions 工作流 `.github/workflows/docker-publish.yml` 自动构建并发布多架构镜像（`linux/amd64`、`linux/arm64`）：
-
-- 镜像地址：`ghcr.io/samdan0809/ipmorph:latest`
-- 自动触发：推送到 `main` 分支、推送 `v*` 标签（如 `v1.0.0` 生成 `1.0.0`、`1.0`、`latest`），或在 Actions 页面手动触发 `Publish Docker image`
-- **首次发布后**，请到 GitHub Packages 页面（<https://github.com/samdan0809?tab=packages>）将 `ipmorph` 包可见性设为 **Public**（Package settings → Change visibility → Public），否则匿名 `docker pull` 会被拒绝，需要先 `docker login ghcr.io`
+- 镜像地址：`ghcr.io/samdan0809/ipmorph:latest`（支持 `linux/amd64`、`linux/arm64` 多架构）
 - 镜像基于 `python:3.12-slim-bookworm`，应用仅依赖 Python 标准库
+- 若 `docker compose pull` 提示 `unauthorized` / `denied`，需要先登录 GHCR 或镜像包尚未设为公开（登录方式见下文说明）
 
 ### 方式一：Docker Compose + GHCR 镜像（推荐）
 
@@ -57,7 +54,7 @@ docker compose logs ipmorph       # 查看首次启动自动生成的管理员�
 
 启动后浏览器打开 `http://127.0.0.1:8585`，使用日志中的管理员密码登录（若在 `.env` 中设置了 `IPMORPH_ADMIN_PASSWORD`，则使用该密码）。首次启动会在命名数据卷 `ipmorph-data`（挂载到容器 `/data`）中生成 `admin_password.txt` 以及配置、插件、日志数据，重启或重建容器后保持不变。
 
-若 `docker compose pull` 提示 `unauthorized` / `denied`，说明 `ipmorph` 包仍是私有：到 GitHub Packages 页面将可见性改为 Public，或先执行 `echo <TOKEN> | docker login ghcr.io -u samdan0809 --password-stdin`（Token 需 `read:packages`）。
+若 `docker compose pull` 提示 `unauthorized` / `denied`，可先登录 GHCR 后重试：`echo <TOKEN> | docker login ghcr.io -u samdan0809 --password-stdin`（Token 需 `read:packages`）。
 
 ### 方式二：Docker Run + GHCR 镜像（无需克隆仓库）
 
@@ -98,23 +95,6 @@ docker compose up -d --build
 docker compose down                # 停止并移除容器（保留 ipmorph-data 数据卷）
 docker compose down -v             # 停止并删除数据卷（会清空配置、插件、密钥与日志，慎用）
 ```
-
-### 发布新镜像版本（GitHub Actions）
-
-工作流 `.github/workflows/docker-publish.yml` 在以下情况自动构建并推送 `linux/amd64` + `linux/arm64` 镜像到 GHCR：
-
-- 推送到 `main` 分支：更新 `latest`
-- 推送 `v*` 标签（例如 `v1.0.0`）：生成 `1.0.0`、`1.0` 与 `latest`
-- 在 GitHub 仓库 **Actions → Publish Docker image → Run workflow** 手动触发
-
-发布新版本示例：
-
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-工作流使用内置 `GITHUB_TOKEN` 登录 GHCR（`permissions: packages: write`），无需配置任何 Secret。
 
 ### 对外提供访问（HTTPS 反向代理）
 
@@ -164,7 +144,7 @@ docker compose start ipmorph
 - 配置、插件（含密钥）和日志都在数据卷 `/data` 内，随容器重建保留；只有 `down -v` 或删除数据卷才会清空，请妥善备份。
 - 若改用宿主机目录绑定挂载（如 `-v ./data:/data`），请确保该目录属主为 uid `1000`（例如 `sudo chown -R 1000:1000 ./data`），否则非 root 容器用户无写权限。
 - 容器内插件沙箱仍以 `ipmorph` 用户运行；请只安装可信插件，并通过默认的 `127.0.0.1` 绑定 + HTTPS 反向代理对外提供服务。
-- 阿里云 AccessKey / 各通知平台 Token 等密钥请通过 Web 界面配置（保存于数据卷内权限 0600 的配置文件），不要写入镜像或提交到仓库。
+- 各平台 AccessKey / Token / DDNS 密钥等敏感配置请通过 Web 界面填写（保存于数据卷内权限 0600 的配置文件），不要写入镜像或提交到仓库。
 
 ## 直接运行（Python）
 
@@ -225,22 +205,6 @@ python3 main.py --password '你的临时密码'      # 仅本次启动生效，�
    - 幂等：规则已是最新状态时不产生任何变更。
 4. 之后每隔检测间隔轮询公网 IP；IP 变化时触发 `ip.changed`，自动重复上述同步。未变化时仅触发 `ip.checked`（本插件不订阅，不会重复调用阿里云 API）。
 5. 在「插件管理」中可随时「配置」「立即运行」「运行记录」「卸载」，或通过开关启停插件。
-
-### 与原脚本的配置对照
-
-原脚本 `设置当前ip更新到阿里云防火墙.py` 中的常量对应插件配置项：
-
-| 原脚本常量 | 插件配置项 |
-| --- | --- |
-| `ACCESS_KEY_ID` | `AccessKey ID` |
-| `ACCESS_KEY_SECRET` | `AccessKey Secret` |
-| `REGION_ID` | `地域 RegionId` |
-| `SECURITY_GROUP_ID` | `安全组 ID` |
-| `PORT_LIST` | `放行端口（逗号分隔）` |
-| `RULE_DESCRIPTION` | `规则描述（用于识别旧规则）` |
-| 固定 `tcp` | `协议` |
-
-安全提醒：原脚本中硬编码了真实 AccessKey，建议尽快在阿里云控制台禁用并轮换该 AccessKey，改用最小权限 RAM 子账号，并在 Web 界面中重新填写。新项目不会复制原脚本中的任何密钥。
 
 ## 内置通知插件
 
@@ -381,96 +345,10 @@ Manifest 字段：
 
 ## 安全设计
 
-### 1. 安装期校验
-- Manifest 严格白名单校验（ID、版本、入口、事件、权限、配置 schema），拒绝未知权限键和不支持的字段类型。
-- ZIP 安全解压：防 Zip Slip（`..`、绝对路径）、拒绝符号链接/加密条目、仅允许 `.py/.json/.md/.txt`、限制文件数量与解压后大小（防 Zip Bomb）。
-- **AST 静态安全审计**：扫描插件包内所有 `.py` 文件，拒绝导入 `os`、`sys`、`subprocess`、`ctypes`、`socket`、`importlib`、`pickle`、`shutil`、`pathlib`、`threading` 等模块；拒绝 `eval`、`exec`、`compile`、`open`、`__import__`、`getattr`、`globals`、`locals`、双下划线/私有属性访问、相对导入等；审计不通过直接拒绝安装。
-
-### 2. 运行期沙箱
-- 每个插件在独立子进程中执行：`python -I -S runner.py`（隔离模式、不加载 site-packages、不读 `PYTHON*` 环境变量）。
-- 最小环境变量（`HOME`/`TMPDIR` 指向插件数据目录，清空代理并强制 `NO_PROXY=*` 防止借代理绕过域名白名单）。
-- PEP 578 `sys.addaudithook` 运行时拦截：
-  - 禁止创建子进程 / 执行命令 / fork / 发信号 / 安装审计钩子 / 调用 ctypes；运行时禁止导入 `ctypes`、`cffi`、`multiprocessing`、`pty`。
-  - 文件：只读允许插件目录、自身数据目录、Python 标准库与系统证书/时区等白名单路径；写/删/改名仅允许在自身数据目录内且必须声明 `storage: true`；禁止符号链接/硬链接；禁止列举其他目录。
-  - 网络：仅允许 `permissions.network` 声明的域名后缀解析与连接；仅允许 80/443 端口；禁止直接连接 IP、禁止内网/回环/链路本地/保留地址；禁止 Unix Socket、bind、sendto；禁止反向 DNS。
-- 使用受限 `__builtins__` 执行插件入口代码，移除 `eval`/`exec`/`open`/`getattr` 等危险内置函数，`__import__` 额外做模块白名单检查。
-- 输出隔离：插件源码通过预先打开的结果文件返回结构化结果，`stdout`/`stderr` 被捕获并限制长度；超时由父进程 `SIGKILL` 整个进程组。
-- 每个插件同一时刻只允许一个运行实例，事件分发使用受控线程池。
-
-### 3. 密钥与 Web 安全
-- 插件 `secret` 字段：API 返回统一替换为占位符 `__IPMORPH_KEEP__`，更新时留空/占位符表示保留原值；配置文件 `data/plugins.json` 权限 0600；日志、运行记录中的插件输出会自动把 secret 值打码为 `******`。
-- Web 管理端：管理员密码 + 会话 Cookie（`HttpOnly`、`SameSite=Strict`、12 小时过期）+ 每次会话独立的 CSRF Token（所有写操作要求 `X-CSRF-Token`）；登录失败 60 秒内 8 次触发临时锁定。
-- 响应安全头：严格 CSP（禁止内联脚本/样式/外链资源）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`。
-- 前端全部使用 DOM API / `textContent` 渲染动态数据，无内联事件处理器，无外部 CDN 依赖；静态文件采用固定白名单映射，避免路径穿越。
-- 请求体大小限制（6MB），超大请求返回 413。
-
-### 安全边界说明
-- 沙箱用于降低不可信插件的风险，不是虚拟机级隔离：插件进程仍以运行 IPMorph 的系统用户身份执行。请只安装可信来源的插件，并用低权限系统用户运行本服务。
-- 密钥保存在 0600 配置文件中（依赖文件系统权限），并未做磁盘级加密；请保护好运行数据目录。
-- 插件网络请求不受本服务代理设置影响（强制直连）；若宿主机必须通过代理才能出网，需要为阿里云域名配置直连或调整运行环境。
-- IP 探测接口由核心进程请求（跟随系统/环境变量代理配置）；优先使用国内接口，可在概览页勾选与排序默认接口集合（按固定顺序尝试，任一成功即采用）。
-
-## 目录结构
-
-```
-.
-├── main.py                     # 启动入口
-├── run.sh                      # 便捷启动脚本
-├── Dockerfile                  # Docker 镜像构建
-├── docker-compose.yml          # Docker Compose 部署
-├── .env.example                # Compose 环境变量示例
-├── .dockerignore
-├── .github/
-│   └── workflows/
-│       └── docker-publish.yml  # GitHub Actions：自动构建并发布 GHCR 镜像
-├── ipmorph/
-│   ├── app.py                  # 应用装配（监听器 + 插件管理器 + Web）
-│   ├── config.py               # 核心配置管理
-│   ├── ip_providers.py         # 多源公网 IP 获取（ddns-go 风格轮询）
-│   ├── monitor.py              # 定时监听器、变化检测、事件分发
-│   ├── plugins.py              # 插件安装/配置/运行/历史
-│   ├── sandbox.py              # Manifest 校验、ZIP 安全检查、AST 审计、配置校验
-│   ├── runner.py               # 沙箱子进程执行器（audit hook 沙箱）
-│   ├── auth.py                 # 管理员密码、会话、CSRF、登录限速
-│   ├── web.py                  # Web API 与静态资源服务
-│   ├── logbus.py               # 环形日志 + 文件日志
-│   └── store.py                # 路径与 JSON 原子持久化
-├── plugin_store/               # 内置插件市场
-│   ├── aliyun-firewall/        # 阿里云安全组防火墙插件
-│   ├── huawei-dns/             # 华为云 DNS（DDNS）
-│   ├── tencentcloud-dnspod/    # 腾讯云 DNSPod（DDNS）
-│   ├── aliyun-dns/             # 阿里云 DNS（DDNS）
-│   ├── oray-huashengke/        # 花生壳 DDNS
-│   ├── dnspod/                 # DNSPod Token API（DDNS）
-│   ├── freedns/                # FreeDNS（afraid.org，DDNS）
-│   ├── changeip/               # ChangeIP（DDNS）
-│   ├── dyndns/                 # DynDNS（Dyn，DDNS）
-│   ├── noip/                   # No-IP（DDNS）
-│   ├── serverchan/             # Server酱
-│   ├── bark/                   # Bark 推送（iOS）
-│   ├── dingtalk/               # 钉钉群机器人
-│   ├── feishu/                 # 飞书群机器人
-│   ├── telegram/               # Telegram Bot
-│   ├── pushplus/               # PushPlus 推送加
-│   ├── discord/                # Discord Webhook
-│   ├── wechat/                 # 微信（公众号模板消息）
-│   ├── wecom/                  # 企业微信群机器人
-│   └── webhook/                # Webhook（HTTP POST/GET）
-├── web/                        # 原生 HTML/CSS/JS 管理界面
-│   ├── index.html
-│   ├── app.js
-│   └── style.css
-├── tests/                      # unittest 测试（124 项）
-└── data/                       # 运行数据（首次启动自动创建，不进版本库）
-    ├── config.json             # 监听与 Web 配置
-    ├── state.json              # 当前 IP 与检测状态
-    ├── plugins.json            # 已安装插件配置（含密钥，0600）
-    ├── runs.json               # 运行历史
-    ├── admin_password.txt      # 管理员密码（0600）
-    ├── plugins/<id>/           # 已安装插件文件
-    ├── plugin_data/<id>/       # 插件独立数据目录（沙箱唯一可写区）
-    └── logs/app.log
-```
+- **安装期校验**：插件 Manifest 严格白名单校验；ZIP 安全解压（防 Zip Slip / 符号链接 / Zip Bomb）；AST 静态安全审计，拒绝危险模块导入、危险内置函数调用与私有/反射属性访问。
+- **运行期沙箱**：每个插件在独立子进程（`python -I -S` + PEP 578 audit hook + 受限 builtins）中运行；文件读写仅限插件目录与自身数据目录，网络仅允许 `permissions.network` 声明的域名后缀与 80/443 端口，禁止子进程、ctypes、内网/回环地址与 Unix Socket；超时由父进程强制终止。
+- **密钥与 Web 安全**：`secret` 配置在接口返回、日志与运行记录中自动脱敏，配置文件权限 0600；管理端提供密码登录、会话 Cookie、CSRF Token、登录限速与严格 CSP 等安全头。
+- **安全边界**：沙箱用于降低不可信插件风险，并非虚拟机级隔离；请只安装可信来源插件，并使用低权限系统用户运行本服务，保护好运行数据目录。
 
 ## 测试
 
@@ -478,15 +356,7 @@ Manifest 字段：
 python3 -m unittest discover -s tests -v
 ```
 
-测试覆盖：
-- 静态审计（危险导入/调用/属性拦截、Manifest 校验、配置校验）
-- audit hook 单元测试（文件读写边界、命令执行、ctypes、网络域名白名单、私网/端口/Unix Socket 拦截）
-- 沙箱端到端（通过 `urllib.request.os.system` 等绕过尝试验证运行时拦截、文件读写逃逸、网络逃逸、目录列举逃逸、密钥脱敏、超时强杀、ZIP Slip/符号链接/非法扩展名/多文件审计、安装自动触发）
-- 监听器（变化检测、失败保留旧 IP、状态持久化、后台线程、暂停/恢复、配置校验、IP 文本解析）
-- 阿里云插件（RPC 签名与官方 SDK 交叉校验、规则规划、先增后删、幂等、添加失败保留旧规则、清理失败部分成功、输入错误、配置校验）
-- 通知插件（10 款插件的静态审计与契约、请求格式 / 签名 / 模板渲染与转义 / URL 与请求头校验 / 各平台错误码处理、微信 token 缓存与失效重试、沙箱内自动触发与缺失配置提示）
-- DDNS 插件（9 款插件的静态审计与契约、阿里云 RPC / 腾讯云 TC3 / 华为云 SDK-HMAC-SHA256 签名独立复算校验、查询 / 新建 / 更新 / 幂等跳过、返回值与错误码解析、配置与 IP 校验、沙箱内自动触发与缺失配置提示）
-- Web API（未登录 401、CSRF 403、登录限速 429、Cookie 标志、CSP/安全头、监听配置与检测接口、商店安装自动触发、配置密钥脱敏与保留、ZIP 上传安装自动触发、IP 变化事件异步分发、停用不触发、运行历史、恶意插件拒绝、413 大请求、并发运行 409、卸载清理）
+测试覆盖静态审计与配置校验、audit hook 沙箱与端到端逃逸拦截、监听器、阿里云防火墙插件、10 款通知插件、9 款 DDNS 插件（含签名算法校验）、Web API 安全与交互流程，共 124 项。
 
 ## 常见问题
 
@@ -502,5 +372,5 @@ python3 -m unittest discover -s tests -v
 - **为什么刚安装通知插件就收到运行失败？** 安装后会自动触发一次运行；若未填写必填配置会失败并提示缺少项。可在「插件管理 → 配置」中补全后点击「保存并运行」，或重新安装并直接填好配置。
 - **如何修改管理员密码？** 停止服务后编辑 `data/admin_password.txt` 为新密码（至少保证一定强度），重新启动即可；或在启动时使用 `--password` / 环境变量 `IPMORPH_ADMIN_PASSWORD`。
 - **如何让服务常驻后台？** 可使用 `launchd`（macOS）、`systemd`（Linux）或 `nohup python3 main.py >/dev/null 2>&1 &` 等方式托管进程；数据目录请使用绝对路径。
-- **为什么 IP 一直是同一台机器出口 IP？** 监听器检测的是运行本服务机器的出口公网 IP；原脚本检测的也是本机出口 IP，行为一致。
-- **IPv6 支持？** 当前监听器面向 IPv4（与阿里云防火墙脚本场景一致），IPv6 可作为后续扩展在 `ipmorph/ip_providers.py` 增加探测与解析。
+- **为什么 IP 一直是同一台机器出口 IP？** 监听器检测的是运行本服务机器的出口公网 IP；如果部署在路由器或运营商 NAT 后的内网机器上，检测到的仍是该网络的出口公网 IP。
+- **IPv6 支持？** 当前监听器面向 IPv4，IPv6 可作为后续扩展在 `ipmorph/ip_providers.py` 增加探测与解析。
