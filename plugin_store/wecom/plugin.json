@@ -1,0 +1,40 @@
+{
+  "id": "wecom",
+  "name": "企业微信群机器人",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过企业微信群自定义机器人 Webhook 推送 IP 变化通知，支持 markdown / 文本消息。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["qyapi.weixin.qq.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "webhook",
+      "label": "机器人 Webhook",
+      "type": "secret",
+      "required": true,
+      "placeholder": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...",
+      "help": "企业微信群 → 群设置 → 添加群机器人 → 复制 Webhook 地址"
+    },
+    {
+      "key": "msg_type",
+      "label": "消息类型",
+      "type": "select",
+      "options": ["markdown", "text"],
+      "default": "markdown",
+      "help": "markdown 支持标题与加粗排版（最长 4096 字节）；text 为纯文本（最长 2048 字节）"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

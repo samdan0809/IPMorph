@@ -1,0 +1,32 @@
+{
+  "id": "serverchan",
+  "name": "Server酱",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过 Server酱 将 IP 变化推送到微信。支持 Server酱 Turbo（SendKey 以 SCT 开头）与 Server酱³（SendKey 以 sctp 开头，自动识别推送地址）。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["ftqq.com", "push.ft07.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "sendkey",
+      "label": "SendKey",
+      "type": "secret",
+      "required": true,
+      "placeholder": "SCT... 或 sctp...",
+      "help": "登录 sct.ftqq.com 扫码获取 SendKey。SCT 开头走 sctapi.ftqq.com，sctp 开头走 Server酱³ 地址。"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

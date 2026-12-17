@@ -1,0 +1,57 @@
+{
+  "id": "bark",
+  "name": "Bark 推送（iOS）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过 Bark 向 iPhone / iPad / Mac 推送 IP 变化通知。支持官方服务器 api.day.app 与自建 Bark 服务。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["*"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "device_key",
+      "label": "Device Key（设备密钥）",
+      "type": "secret",
+      "required": true,
+      "placeholder": "Bark App 首页显示的推送 Key",
+      "help": "在 Bark App 首页复制设备 Key"
+    },
+    {
+      "key": "server",
+      "label": "Bark 服务器地址",
+      "type": "string",
+      "required": false,
+      "default": "https://api.day.app",
+      "placeholder": "https://api.day.app",
+      "help": "自建 Bark 服务可改为自己的地址；仅支持 http/https 的 80/443 端口，且必须使用域名（沙箱禁止直接填写 IP 与内网地址）"
+    },
+    {
+      "key": "group",
+      "label": "分组（可选）",
+      "type": "string",
+      "required": false,
+      "default": "IPMorph",
+      "placeholder": "IPMorph",
+      "help": "通知在 Bark 中的分组名，留空使用默认分组"
+    },
+    {
+      "key": "sound",
+      "label": "提示音（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "例如 minuet / alarm，留空使用默认"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

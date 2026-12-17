@@ -1,0 +1,47 @@
+{
+  "id": "discord",
+  "name": "Discord Webhook",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过 Discord 频道 Webhook 推送 IP 变化通知，支持 Embed 卡片或纯文本消息。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["discord.com", "discordapp.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "webhook",
+      "label": "Webhook URL",
+      "type": "secret",
+      "required": true,
+      "placeholder": "https://discord.com/api/webhooks/...",
+      "help": "Discord 频道 → 编辑频道 → 整合 → Webhook → 新建 Webhook，复制 Webhook URL"
+    },
+    {
+      "key": "use_embed",
+      "label": "使用 Embed 卡片消息",
+      "type": "bool",
+      "required": false,
+      "default": true,
+      "help": "开启后以 Embed 卡片展示标题与详情；关闭则发送纯文本消息"
+    },
+    {
+      "key": "username",
+      "label": "自定义机器人名称（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "IPMorph"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

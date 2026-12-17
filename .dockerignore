@@ -1,0 +1,14 @@
+.git
+.gitignore
+.dockerignore
+.env
+.env.*
+data/
+tests/
+**/__pycache__
+**/*.pyc
+*.pyo
+.DS_Store
+.venv/
+.codebuddy/
+*.log

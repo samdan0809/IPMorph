@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPMorph · 公网 IP 监听与插件管理</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- 登录视图 -->
+  <div id="login-view" class="login-view hidden">
+    <div class="login-card">
+      <div class="login-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+      </div>
+      <h1>IPMorph</h1>
+      <p class="login-sub">公网 IP 定时监听 · 安全插件平台</p>
+      <form id="login-form" autocomplete="off">
+        <label for="login-password">管理员密码</label>
+        <div class="password-wrap">
+          <input id="login-password" class="input" name="password" type="password" placeholder="请输入管理员密码" autocomplete="current-password" required>
+          <button type="button" id="toggle-password" class="icon-btn" aria-label="显示或隐藏密码" title="显示 / 隐藏密码">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" id="login-submit" class="btn primary wide">登录</button>
+      </form>
+      <p class="login-hint">管理员密码显示在启动终端中，也保存在运行目录的 <code>admin_password.txt</code>。</p>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <strong>IPMorph</strong>
+          <span>公网 IP 监听 · 插件平台</span>
+        </div>
+      </div>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item active" data-page="overview" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
+          <span>概览</span>
+        </button>
+        <button class="nav-item" data-page="plugins" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10a2 2 0 012 2v9a2 2 0 01-2 2H7a2 2 0 01-2-2V9a2 2 0 012-2z"></path><path d="M9 12h6M9 16h4"></path></svg>
+          <span>插件管理</span>
+          <span id="nav-plugin-count" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-page="store" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4V7z"></path><path d="M4 7l8 4 8-4M12 11v10"></path></svg>
+          <span>插件市场</span>
+        </button>
+        <button class="nav-item" data-page="logs" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></svg>
+          <span>运行日志</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="monitor-pill" id="sidebar-monitor">
+          <span class="dot"></span>
+          <span id="sidebar-monitor-text">监听中</span>
+        </div>
+        <button id="logout-btn" class="btn ghost small" type="button">退出登录</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">概览</h2>
+          <p id="page-subtitle" class="muted">公网 IP 监听状态与插件运行情况</p>
+        </div>
+        <div class="topbar-right">
+          <span class="version-chip" id="version-chip">v1.0.0</span>
+        </div>
+      </header>
+
+      <!-- 概览 -->
+      <section id="page-overview" class="page">
+        <div class="overview-top">
+          <div class="card hero-card">
+            <div class="hero-head">
+              <span class="eyebrow">当前公网 IP</span>
+              <span id="monitor-state-badge" class="status-badge neutral">—</span>
+            </div>
+            <div class="ip-row">
+              <div id="current-ip" class="ip-value">—</div>
+              <button id="copy-ip-btn" class="btn ghost small" type="button">复制</button>
+            </div>
+            <div class="hero-meta">
+              <span id="ip-meta-provider">来源：—</span>
+              <span id="ip-meta-changed">最近变化：—</span>
+            </div>
+            <div class="hero-actions">
+              <button id="check-now-btn" class="btn primary" type="button">立即检测</button>
+              <button id="toggle-monitor-btn" class="btn ghost" type="button">暂停监听</button>
+            </div>
+            <div id="monitor-error" class="alert danger hidden"></div>
+          </div>
+          <div class="stats-grid">
+            <div class="card stat-card">
+              <span class="stat-label">上次检测</span>
+              <strong id="stat-last-check">—</strong>
+              <span class="stat-sub" id="stat-last-check-sub">—</span>
+            </div>
+            <div class="card stat-card">
+              <span class="stat-label">下次检测</span>
+              <strong id="stat-next-check">—</strong>
+              <span class="stat-sub" id="stat-next-check-sub">—</span>
+            </div>
+            <div class="card stat-card">
+              <span class="stat-label">累计检测</span>
+              <strong id="stat-count">—</strong>
+              <span class="stat-sub" id="stat-duration">—</span>
+            </div>
+            <div class="card stat-card">
+              <span class="stat-label">已装插件</span>
+              <strong id="stat-plugins">—</strong>
+              <span class="stat-sub" id="stat-plugins-sub">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="overview-bottom">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>监听设置</h3>
+                <p class="muted">参考 ddns-go 的多接口轮询：按顺序尝试，任一接口返回公网 IPv4 即采用</p>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label">检测间隔（秒）</label>
+              <div class="inline-controls wrap">
+                <div id="interval-presets" class="chip-group"></div>
+                <input id="interval-input" type="number" min="10" max="86400" step="1" class="input narrow" aria-label="自定义检测间隔秒数">
+                <span class="unit">秒</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-label">IP 探测接口</label>
+              <div id="provider-list" class="chip-group vertical"></div>
+            </div>
+            <div class="form-actions">
+              <button id="save-monitor-btn" class="btn primary" type="button">保存设置</button>
+              <span class="muted small">修改后需保存生效，间隔范围 10 ~ 86400 秒</span>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>插件状态</h3>
+                  <p class="muted">IP 变化时自动触发已启用的插件</p>
+                </div>
+                <button class="btn ghost small" data-goto="plugins" type="button">管理插件</button>
+              </div>
+              <div id="overview-plugins" class="mini-list"></div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <div><h3>最近动态</h3></div>
+                <button class="btn ghost small" data-goto="logs" type="button">全部日志</button>
+              </div>
+              <div id="overview-logs" class="mini-list logs-mini"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 插件管理 -->
+      <section id="page-plugins" class="page hidden">
+        <div class="page-toolbar">
+          <div class="muted" id="plugins-summary">—</div>
+          <div class="toolbar-actions">
+            <button class="btn ghost" id="refresh-plugins-btn" type="button">刷新</button>
+            <button class="btn primary" data-goto="store" type="button">安装新插件</button>
+          </div>
+        </div>
+        <div id="plugins-list" class="plugin-grid"></div>
+      </section>
+
+      <!-- 插件市场 -->
+      <section id="page-store" class="page hidden">
+        <div class="security-banner">
+          <span class="security-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+          </span>
+          <div>
+            <strong>插件安全机制</strong>
+            <p>安装前进行 Manifest 白名单校验与源码 AST 静态审计；运行时在独立子进程沙箱中执行，按声明授予最小权限（网络域名白名单 / 独立数据目录），禁止外部命令与内网访问，超时强制终止，密钥配置脱敏存储与展示。安装完成后会立即自动触发一次运行。</p>
+          </div>
+        </div>
+
+        <h3 class="section-title">内置插件市场</h3>
+        <div id="store-list" class="plugin-grid"></div>
+
+        <h3 class="section-title">上传自定义插件</h3>
+        <div class="card upload-card">
+          <div id="upload-drop" class="upload-zone">
+            <input type="file" id="zip-file-input" accept=".zip,application/zip" class="hidden">
+            <div class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"></path></svg>
+            </div>
+            <p><strong>选择或拖拽 ZIP 插件包到此处</strong></p>
+            <p class="muted">根目录需包含 <code>plugin.json</code> 与入口 <code>.py</code> 文件；仅允许 .py / .json / .md / .txt，解压后最大 2MB</p>
+            <button class="btn ghost" id="choose-zip-btn" type="button">选择 ZIP 文件</button>
+            <div id="upload-file-info" class="upload-file-info hidden"></div>
+          </div>
+          <div id="upload-actions" class="form-actions hidden">
+            <button id="upload-install-btn" class="btn primary" type="button">上传并安装（自动触发运行）</button>
+            <button id="upload-clear-btn" class="btn ghost" type="button">清除</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 运行日志 -->
+      <section id="page-logs" class="page hidden">
+        <div class="page-toolbar">
+          <div class="inline-controls wrap">
+            <select id="log-level-filter" class="input" aria-label="日志级别筛选">
+              <option value="">全部级别</option>
+              <option value="info">信息</option>
+              <option value="warning">警告</option>
+              <option value="error">错误</option>
+            </select>
+            <select id="log-source-filter" class="input" aria-label="日志来源筛选">
+              <option value="">全部来源</option>
+              <option value="monitor">monitor</option>
+              <option value="plugin">plugin</option>
+              <option value="plugins">plugins</option>
+              <option value="web">web</option>
+            </select>
+            <button class="btn ghost" id="refresh-logs-btn" type="button">刷新</button>
+          </div>
+          <span class="muted small" id="logs-count">—</span>
+        </div>
+        <div class="card logs-card">
+          <div id="logs-list" class="logs-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

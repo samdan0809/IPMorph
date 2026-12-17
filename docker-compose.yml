@@ -1,0 +1,32 @@
+services:
+  ipmorph:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ipmorph:latest
+    container_name: ipmorph
+    restart: unless-stopped
+    ports:
+      # 默认仅绑定宿主机 127.0.0.1；如需局域网/公网访问，在 .env 中设置 IPMORPH_BIND_IP=0.0.0.0
+      - "${IPMORPH_BIND_IP:-127.0.0.1}:${IPMORPH_HOST_PORT:-8585}:8585"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      IPMORPH_HOST: 0.0.0.0
+      IPMORPH_PORT: 8585
+      IPMORPH_DATA_DIR: /data
+      # 留空则首次启动自动生成管理员密码，并打印到 docker compose logs
+      IPMORPH_ADMIN_PASSWORD: ${IPMORPH_ADMIN_PASSWORD:-}
+    volumes:
+      - ipmorph-data:/data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os, sys, urllib.request; port = os.environ.get('IPMORPH_PORT', '8585'); sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + port + '/healthz', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  ipmorph-data:
+    name: ipmorph-data

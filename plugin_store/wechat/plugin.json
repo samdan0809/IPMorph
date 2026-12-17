@@ -1,0 +1,71 @@
+{
+  "id": "wechat",
+  "name": "微信（公众号模板消息）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过微信公众号（服务号或公众平台测试号）模板消息向指定 OpenID 推送 IP 变化通知。需要 AppID、AppSecret、接收者 OpenID 与模板 ID，access_token 自动缓存复用。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["api.weixin.qq.com"],
+    "storage": true
+  },
+  "config_schema": [
+    {
+      "key": "appid",
+      "label": "AppID",
+      "type": "string",
+      "required": true,
+      "placeholder": "wx...",
+      "help": "公众号后台 → 设置与开发 → 基本配置；也可使用微信公众平台测试号的 AppID"
+    },
+    {
+      "key": "appsecret",
+      "label": "AppSecret",
+      "type": "secret",
+      "required": true,
+      "help": "公众号后台 → 设置与开发 → 基本配置；请妥善保管，仅保存在本机 0600 配置文件中"
+    },
+    {
+      "key": "openid",
+      "label": "接收者 OpenID",
+      "type": "string",
+      "required": true,
+      "placeholder": "o...",
+      "help": "接收消息的微信用户在该公众号下的 OpenID（测试号可在「用户列表」查看）"
+    },
+    {
+      "key": "template_id",
+      "label": "模板 ID",
+      "type": "string",
+      "required": true,
+      "placeholder": "模板消息 ID",
+      "help": "公众号后台 → 模板消息 → 选择模板后复制模板 ID"
+    },
+    {
+      "key": "data_template",
+      "label": "模板字段映射（JSON）",
+      "type": "string",
+      "required": false,
+      "default": "{\"first\":\"{title}\",\"keyword1\":\"{ip}\",\"keyword2\":\"{time}\",\"remark\":\"{detail}\"}",
+      "help": "键为公众号模板中的字段名，需与所选模板一致。占位符：{title} {ip} {old_ip} {time} {event} {trigger} {provider} {detail}；值也可写为 {\"value\":\"...\",\"color\":\"#173177\"}"
+    },
+    {
+      "key": "url",
+      "label": "点击跳转链接（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "https://...",
+      "help": "用户点击模板消息后打开的页面地址，留空则不跳转"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

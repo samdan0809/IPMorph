@@ -1,0 +1,63 @@
+{
+  "id": "telegram",
+  "name": "Telegram Bot",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过 Telegram Bot API 向指定会话、群组或频道推送 IP 变化通知。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["api.telegram.org"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "bot_token",
+      "label": "Bot Token",
+      "type": "secret",
+      "required": true,
+      "placeholder": "123456789:AA...",
+      "help": "在 Telegram 中与 @BotFather 对话创建机器人获取 Token"
+    },
+    {
+      "key": "chat_id",
+      "label": "Chat ID / 频道用户名",
+      "type": "string",
+      "required": true,
+      "placeholder": "-1001234567890 或 @my_channel",
+      "help": "接收消息的会话 ID（如私聊、群组 ID，通常为负数）或公开频道/群组的 @username"
+    },
+    {
+      "key": "parse_mode",
+      "label": "消息格式",
+      "type": "select",
+      "options": ["HTML", "纯文本"],
+      "default": "HTML",
+      "help": "HTML 模式下标题加粗显示；纯文本不解析任何标记"
+    },
+    {
+      "key": "message_thread_id",
+      "label": "话题 ID（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "论坛超级群组的话题 ID，普通会话留空",
+      "help": "仅当目标会话开启了话题（Topics）时填写数字 ID"
+    },
+    {
+      "key": "disable_notification",
+      "label": "静默发送（不响铃）",
+      "type": "bool",
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

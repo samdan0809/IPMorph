@@ -1,0 +1,70 @@
+{
+  "id": "aliyun-firewall",
+  "name": "阿里云安全组防火墙",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后自动同步阿里云 ECS 安全组入方向规则：按当前公网 IP/32 放行指定端口，并清理描述匹配的旧 IP 规则。仅依赖 Python 标准库，无需安装阿里云 SDK。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 45,
+  "permissions": {
+    "network": ["aliyuncs.com"],
+    "storage": true
+  },
+  "config_schema": [
+    {
+      "key": "access_key_id",
+      "label": "AccessKey ID",
+      "type": "string",
+      "required": true,
+      "placeholder": "LTAI...",
+      "help": "建议使用仅授予 ECS 安全组管理权限的 RAM 子账号 AccessKey"
+    },
+    {
+      "key": "access_key_secret",
+      "label": "AccessKey Secret",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "region_id",
+      "label": "地域 RegionId",
+      "type": "string",
+      "required": true,
+      "default": "cn-shenzhen",
+      "placeholder": "cn-shenzhen"
+    },
+    {
+      "key": "security_group_id",
+      "label": "安全组 ID",
+      "type": "string",
+      "required": true,
+      "placeholder": "sg-xxxxxxxx"
+    },
+    {
+      "key": "ports",
+      "label": "放行端口（逗号分隔）",
+      "type": "string",
+      "required": true,
+      "default": "83,3306,3389,2866,2867,26378,36379",
+      "help": "仅支持单个端口，多个端口用英文逗号分隔，范围 1-65535"
+    },
+    {
+      "key": "rule_description",
+      "label": "规则描述（用于识别旧规则）",
+      "type": "string",
+      "required": true,
+      "default": "来自办公室内自动更新本机IP",
+      "help": "只会清理/管理入方向且描述与该值完全一致的规则"
+    },
+    {
+      "key": "protocol",
+      "label": "协议",
+      "type": "select",
+      "options": ["tcp", "udp"],
+      "default": "tcp"
+    }
+  ]
+}

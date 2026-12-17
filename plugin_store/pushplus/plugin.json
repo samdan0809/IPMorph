@@ -1,0 +1,47 @@
+{
+  "id": "pushplus",
+  "name": "PushPlus 推送加",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过推送加（PushPlus）将 IP 变化通知推送到微信，支持一对一推送与群组编码（topic）一对多推送。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["pushplus.plus"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "token",
+      "label": "Token",
+      "type": "secret",
+      "required": true,
+      "placeholder": "32 位 token",
+      "help": "登录 pushplus.plus 微信扫码获取 token"
+    },
+    {
+      "key": "template",
+      "label": "消息模板",
+      "type": "select",
+      "options": ["markdown", "txt", "html"],
+      "default": "markdown"
+    },
+    {
+      "key": "topic",
+      "label": "群组编码（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空为一对一推送",
+      "help": "填写后推送给该群组（一对多），需先在 PushPlus 后台创建群组"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# IPMorph 仅依赖 Python 标准库，无需第三方依赖。
+# 可选：官方阿里云 SDK 仅用于测试中与官方 RPC 签名做交叉校验，缺失时该测试自动跳过。
+# aliyun-python-sdk-core>=2.16.1
+# aliyun-python-sdk-ecs>=4.24.83

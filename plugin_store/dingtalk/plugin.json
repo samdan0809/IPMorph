@@ -1,0 +1,56 @@
+{
+  "id": "dingtalk",
+  "name": "钉钉群机器人",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "通过钉钉群自定义机器人 Webhook 推送 IP 变化通知，支持 markdown / 文本消息、加签密钥与 @ 指定成员。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 15,
+  "permissions": {
+    "network": ["dingtalk.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "webhook",
+      "label": "机器人 Webhook",
+      "type": "secret",
+      "required": true,
+      "placeholder": "https://oapi.dingtalk.com/robot/send?access_token=...",
+      "help": "钉钉群 → 群设置 → 机器人 → 添加机器人 → 自定义，复制 Webhook 地址。若安全设置使用「自定义关键词」，请让标题包含该关键词"
+    },
+    {
+      "key": "secret",
+      "label": "加签密钥（可选）",
+      "type": "secret",
+      "required": false,
+      "placeholder": "SEC...",
+      "help": "机器人安全设置为「加签」时填写，以 SEC 开头"
+    },
+    {
+      "key": "msg_type",
+      "label": "消息类型",
+      "type": "select",
+      "options": ["markdown", "text"],
+      "default": "markdown"
+    },
+    {
+      "key": "title",
+      "label": "通知标题（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成：旧 IP → 新 IP",
+      "help": "建议包含机器人关键词（如 IP 变化），方便通过关键词安全校验"
+    },
+    {
+      "key": "at_mobiles",
+      "label": "需要 @ 的手机号（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "13800000000,13900000000",
+      "help": "多个手机号用英文逗号分隔"
+    }
+  ]
+}

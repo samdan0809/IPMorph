@@ -1,0 +1,63 @@
+{
+  "id": "webhook",
+  "name": "Webhook（HTTP POST/GET）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "收到 IP 变化事件后向自定义 URL 发起 HTTP POST 或 GET 请求，支持自定义请求头与请求体/查询参数模板。沙箱仅允许 http/https 的 80/443 端口，且禁止访问内网与回环地址（如 192.168.x.x、127.0.0.1、localhost），请使用公网域名。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["*"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "url",
+      "label": "目标 URL",
+      "type": "secret",
+      "required": true,
+      "placeholder": "https://example.com/hook",
+      "help": "仅支持 http/https 的 80/443 端口；必须使用公网域名，沙箱禁止访问内网与回环地址"
+    },
+    {
+      "key": "method",
+      "label": "请求方法",
+      "type": "select",
+      "options": ["POST", "GET"],
+      "default": "POST"
+    },
+    {
+      "key": "content_type",
+      "label": "请求体类型（仅 POST）",
+      "type": "select",
+      "options": ["application/json", "application/x-www-form-urlencoded", "text/plain"],
+      "default": "application/json"
+    },
+    {
+      "key": "body_template",
+      "label": "请求体模板（仅 POST，可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "留空自动生成默认请求体",
+      "help": "可选占位符：{event} {trigger} {changed} {ip} {old_ip} {provider} {time} {title} {content}。JSON 模板中占位符请放在引号内（{changed} 为 true/false，不加引号）；表单模板中占位符会自动 URL 编码"
+    },
+    {
+      "key": "query_template",
+      "label": "查询参数模板（仅 GET，可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "event={event}&ip={ip}&title={title}",
+      "help": "追加到 URL 的查询串模板，占位符会自动 URL 编码；留空使用默认参数（event、trigger、changed、ip、old_ip、provider、time、title、content）"
+    },
+    {
+      "key": "headers",
+      "label": "自定义请求头（JSON，可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "{\"Authorization\": \"Bearer xxx\"}",
+      "help": "JSON 对象，键值均为字符串；禁止设置 Host、Content-Length、Connection 等请求头。含密钥的请求头会以明文保存于本机配置"
+    }
+  ]
+}
