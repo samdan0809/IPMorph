@@ -1399,19 +1399,32 @@
         close();
       }
     }
+    let backdropPressed = false;
     function close() {
       if (!state.modalOpen) return;
       state.modalOpen = false;
       state.closeModalFn = null;
+      backdropPressed = false;
       root.classList.add('hidden');
       root.innerHTML = '';
+      root.onpointerdown = null;
+      root.onpointerup = null;
       root.onclick = null;
       document.removeEventListener('keydown', onKey);
       if (typeof options.onClose === 'function') options.onClose();
     }
     closeBtn.addEventListener('click', close);
+    root.onpointerdown = function (e) {
+      backdropPressed = e.target === root;
+    };
+    root.onpointerup = function (e) {
+      if (e.target !== root) backdropPressed = false;
+    };
     root.onclick = function (e) {
-      if (e.target === root) close();
+      // 仅当按下与松开都发生在遮罩背景上时才关闭，避免在弹窗内拖选文字/滑出边界时误关闭
+      const closeByBackdrop = backdropPressed && e.target === root;
+      backdropPressed = false;
+      if (closeByBackdrop) close();
     };
     document.addEventListener('keydown', onKey);
     state.closeModalFn = close;
