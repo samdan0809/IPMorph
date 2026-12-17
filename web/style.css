@@ -1178,6 +1178,15 @@ input[type="number"]::-webkit-inner-spin-button {
   margin-top: 0;
 }
 
+.store-toolbar {
+  margin-top: -8px;
+  margin-bottom: 0;
+}
+
+.store-toolbar + .section-title {
+  margin-top: 12px;
+}
+
 .store-card .plugin-actions {
   align-items: center;
 }

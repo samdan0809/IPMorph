@@ -13,7 +13,7 @@
   const PAGE_META = {
     overview: { title: '概览', subtitle: '公网 IP 监听状态与插件运行情况' },
     plugins: { title: '插件管理', subtitle: '配置、启停、运行与卸载已安装插件' },
-    store: { title: '插件市场', subtitle: '安装内置插件或上传自定义插件包' },
+    store: { title: '插件市场', subtitle: '安装官方插件（自动同步 GitHub）或上传自定义插件包' },
     logs: { title: '运行日志', subtitle: '监听器、插件与 Web 操作的最近日志' },
   };
   const TRIGGER_LABELS = {
@@ -39,6 +39,7 @@
     overview: null,
     plugins: [],
     store: [],
+    storeMarket: null,
     logs: [],
     modalOpen: false,
     closeModalFn: null,
@@ -1106,9 +1107,48 @@
     try {
       const data = await api('/api/store');
       state.store = data.store || [];
+      state.storeMarket = data.market || null;
       renderStore();
+      renderStoreSync();
     } catch (e) {
       if (!silent && e.status !== 401) toast(e.message, 'error');
+    }
+  }
+
+  function renderStoreSync() {
+    const info = $('#store-sync-info');
+    const btn = $('#refresh-store-btn');
+    if (!info) return;
+    const m = state.storeMarket;
+    if (!m) {
+      info.textContent = '插件市场会自动从 GitHub 同步新插件';
+      if (btn) btn.disabled = false;
+      return;
+    }
+    if (btn) btn.disabled = !m.enabled || !!m.syncing;
+    if (!m.enabled) {
+      info.textContent = '自动同步已禁用（仅显示本地内置插件）';
+      return;
+    }
+    if (m.syncing) {
+      info.textContent = '正在从 GitHub 同步插件市场...';
+      return;
+    }
+    const last = m.last_sync_at ? fmtTime(m.last_sync_at) : '';
+    if (m.last_error) {
+      info.textContent = (last ? '最近同步（' + last + '）失败：' : '同步失败：') + shortText(m.last_error, 120);
+      return;
+    }
+    if (last) {
+      const res = m.last_result || {};
+      const added = (res.added || []).length;
+      const updated = (res.updated || []).length;
+      let extra = '';
+      if (added) extra += ' · 新增 ' + added + ' 个';
+      if (updated) extra += ' · 更新 ' + updated + ' 个';
+      info.textContent = '插件市场已自动从 GitHub 同步（' + last + '）' + extra;
+    } else {
+      info.textContent = '插件市场会自动从 GitHub 同步新插件';
     }
   }
 
@@ -1116,7 +1156,7 @@
     const container = $('#store-list');
     container.innerHTML = '';
     if (!state.store.length) {
-      container.appendChild(h('div', { class: 'card' }, h('div', { class: 'empty-hint' }, '内置插件市场为空')));
+      container.appendChild(h('div', { class: 'card' }, h('div', { class: 'empty-hint' }, '插件市场为空')));
       return;
     }
     state.store.forEach(function (item, index) {
@@ -1147,7 +1187,7 @@
             h(
               'div',
               { class: 'plugin-title' },
-              h('h3', {}, m.name, h('span', { class: 'plugin-version' }, 'v' + m.version), m.author ? h('span', { class: 'plugin-version' }, 'by ' + m.author) : null),
+              h('h3', {}, m.name, h('span', { class: 'plugin-version' }, 'v' + m.version), m.author ? h('span', { class: 'plugin-version' }, 'by ' + m.author) : null, item.source === 'github' ? h('span', { class: 'plugin-version' }, 'GitHub 同步') : null),
               h('p', { class: 'plugin-desc' }, m.description || '暂无描述')
             )
           ),
@@ -1495,6 +1535,30 @@
     // 插件页
     $('#refresh-plugins-btn').addEventListener('click', function () {
       loadPlugins(false);
+    });
+
+    // 插件市场手动刷新
+    $('#refresh-store-btn').addEventListener('click', async function () {
+      const btn = this;
+      const restore = withBusy(btn, '同步中');
+      try {
+        const res = await api('/api/store/sync', { method: 'POST', body: {} });
+        state.store = res.store || [];
+        state.storeMarket = res.market || null;
+        renderStore();
+        const result = res.result || {};
+        const added = (result.added || []).length;
+        const updated = (result.updated || []).length;
+        toast(
+          '插件市场同步完成' + (added ? '，新增 ' + added + ' 个插件' : updated ? '，更新 ' + updated + ' 个插件' : '，已是最新'),
+          'success'
+        );
+      } catch (e) {
+        if (e.status !== 401) toast(e.message, 'error', 5200);
+      } finally {
+        restore();
+        renderStoreSync();
+      }
     });
 
     // 日志页

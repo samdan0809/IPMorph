@@ -131,6 +131,7 @@ server {
 | `IPMORPH_PUBLIC_PORT` | 启动横幅与日志中显示的访问端口（仅影响显示，不改变监听端口）；使用 `-p` 映射到非 8585 宿主机端口时设置为宿主机端口 | 与 `IPMORPH_PORT` 相同 |
 | `IPMORPH_DATA_DIR` | 容器内数据目录 | `/data` |
 | `IPMORPH_ADMIN_PASSWORD` | 管理员密码（可选） | 空，自动生成 |
+| `IPMORPH_MARKET_SYNC` | 插件市场自动同步（`1` 开启 / `0` 关闭） | `1` |
 | `TZ` | 时区 | `Asia/Shanghai` |
 
 ### 备份与恢复数据卷
@@ -261,6 +262,15 @@ python3 main.py --password '你的临时密码'      # 仅本次启动生效，�
 - **华为云区域**：接口域名为 `dns.<region>.myhuaweicloud.com`，请选择域名所在区域（如 `cn-north-4`、`cn-east-3`、`cn-south-1`）。
 - **DNSPod 与腾讯云 DNSPod 的区别**：`dnspod` 使用 DNSPod 控制台的 API Token（`dnsapi.cn` 经典接口）；`tencentcloud-dnspod` 使用腾讯云 CAM 的 `SecretId/SecretKey`（`dnspod.tencentcloudapi.com` API 3.0），请按域名实际托管平台选择其一。
 
+## 插件市场自动同步
+
+插件市场会在启动时以及之后每 6 小时自动从官方 GitHub 仓库 `samdan0809/IPMorph` 的 `plugin_store/` 同步：
+
+- 本地内置插件（镜像或项目目录中已有的插件）不会被覆盖；GitHub 上新出现而本地没有的插件会自动下载到数据目录的 `market/` 缓存（Docker 中为 `/data/market/`），与内置插件合并展示，无需重新部署镜像即可看到并安装新插件。
+- 下载的插件同样经过 Manifest 白名单校验与 AST 静态安全审计，校验不通过的插件会被跳过并记录警告。
+- 插件市场页面会显示最近同步时间，也可点击「刷新市场」立即手动同步。
+- 网络不可用时不影响启动和已有功能，仅记录警告并按间隔重试；需要完全关闭自动同步时可设置环境变量 `IPMORPH_MARKET_SYNC=0`。
+
 ## 上传自定义插件
 
 「插件市场」底部支持上传 `.zip` 插件包（最大 3MB，解压后最大 2MB，仅允许 `.py` / `.json` / `.md` / `.txt`）。插件包根目录需包含：
@@ -360,7 +370,7 @@ Manifest 字段：
 python3 -m unittest discover -s tests -v
 ```
 
-测试覆盖静态审计与配置校验、audit hook 沙箱与端到端逃逸拦截、监听器、阿里云防火墙插件、10 款通知插件、9 款 DDNS 插件（含签名算法校验）、Web API 安全与交互流程，共 125 项。
+测试覆盖静态审计与配置校验、audit hook 沙箱与端到端逃逸拦截、监听器、阿里云防火墙插件、10 款通知插件、9 款 DDNS 插件（含签名算法校验）、插件市场自动同步、Web API 安全与交互流程，共 130 项。
 
 ## 常见问题
 

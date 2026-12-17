@@ -16,6 +16,8 @@ services:
       # 启动横幅与日志显示的外部访问端口（与宿主机映射端口保持一致）
       IPMORPH_PUBLIC_PORT: ${IPMORPH_HOST_PORT:-8585}
       IPMORPH_DATA_DIR: /data
+      # 插件市场自动从 GitHub 同步新插件（设为 0 可关闭）
+      IPMORPH_MARKET_SYNC: ${IPMORPH_MARKET_SYNC:-1}
       # 留空则首次启动自动生成管理员密码，并打印到 docker compose logs
       IPMORPH_ADMIN_PASSWORD: ${IPMORPH_ADMIN_PASSWORD:-}
     volumes:

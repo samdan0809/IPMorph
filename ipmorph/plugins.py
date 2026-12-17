@@ -266,21 +266,43 @@ class PluginManager:
         return items
 
     def store_plugins(self) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        if not self.paths.store_dir.is_dir():
-            return items
-        for entry in sorted(self.paths.store_dir.iterdir()):
-            if not entry.is_dir() or entry.is_symlink() or entry.name.startswith("."):
+        items: dict[str, dict[str, Any]] = {}
+        roots = ((self.paths.store_dir, "builtin"), (self.paths.market_dir, "github"))
+        for root, source in roots:
+            if not root.is_dir():
                 continue
             try:
-                manifest, _files = validate_package_dir(entry)
-            except PluginValidationError as exc:
-                self.log.warning("plugins", f"插件商店目录 {entry.name} 校验失败：{exc}")
+                entries = sorted(root.iterdir())
+            except OSError:
                 continue
-            with self._lock:
-                installed = manifest["id"] in self._manifests
-            items.append({"manifest": manifest, "installed": installed, "store_id": entry.name})
-        return items
+            for entry in entries:
+                if not entry.is_dir() or entry.is_symlink() or entry.name.startswith("."):
+                    continue
+                try:
+                    manifest, _files = validate_package_dir(entry)
+                except PluginValidationError as exc:
+                    if source == "builtin":
+                        self.log.warning("plugins", f"插件商店目录 {entry.name} 校验失败：{exc}")
+                    continue
+                pid = manifest["id"]
+                if pid in items:
+                    continue
+                with self._lock:
+                    installed = pid in self._manifests
+                items[pid] = {
+                    "manifest": manifest,
+                    "installed": installed,
+                    "store_id": entry.name,
+                    "source": source,
+                }
+        return [items[pid] for pid in sorted(items)]
+
+    def _resolve_store_dir(self, store_id: str) -> Path | None:
+        for root in (self.paths.store_dir, self.paths.market_dir):
+            candidate = root / store_id
+            if candidate.is_dir() and not candidate.is_symlink():
+                return candidate
+        return None
 
     # ------------------------------------------------------------------
     # 安装 / 卸载
@@ -328,8 +350,8 @@ class PluginManager:
 
     def install_from_store(self, store_id: str, config_values: dict[str, Any] | None = None) -> dict[str, Any]:
         validate_plugin_id(store_id)
-        src = self.paths.store_dir / store_id
-        if not src.is_dir() or src.is_symlink():
+        src = self._resolve_store_dir(store_id)
+        if src is None:
             raise PluginValidationError(f"商店中不存在插件: {store_id}")
         with self._install_lock:
             manifest, _files = validate_package_dir(src)

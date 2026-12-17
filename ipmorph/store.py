@@ -20,6 +20,11 @@ class Paths:
         self.store_dir = self.project_root / "plugin_store"
         self.runner_path = Path(__file__).resolve().parent / "runner.py"
 
+    @property
+    def market_dir(self) -> Path:
+        """从 GitHub 自动同步的插件市场缓存目录。"""
+        return self.data_dir / "market"
+
     # 运行数据
     @property
     def config_file(self) -> Path:

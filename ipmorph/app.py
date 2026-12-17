@@ -9,6 +9,7 @@ from pathlib import Path
 from .auth import AuthManager
 from .config import ConfigManager
 from .logbus import LogBus
+from .market import DEFAULT_INTERVAL_SECONDS, MarketSync
 from .monitor import IPMonitor
 from .plugins import PluginManager
 from .store import Paths
@@ -24,6 +25,9 @@ class Application:
         port: int | None = None,
         password: str | None = None,
         fetcher_factory=None,
+        market_sync: bool | None = None,
+        market_fetcher=None,
+        market_interval: float = DEFAULT_INTERVAL_SECONDS,
     ):
         root = Path(project_root) if project_root else Path(__file__).resolve().parent.parent
         self.paths = Paths(root, data_dir)
@@ -37,6 +41,14 @@ class Application:
         env_password = password or os.environ.get("IPMORPH_ADMIN_PASSWORD")
         self.auth = AuthManager(self.paths.admin_password_file, env_password=env_password)
         self.plugins = PluginManager(self.paths, self.log)
+        sync_enabled = self._parse_market_sync() if market_sync is None else bool(market_sync)
+        self.market_sync = MarketSync(
+            self.paths,
+            self.log,
+            fetcher=market_fetcher,
+            enabled=sync_enabled,
+            interval=market_interval,
+        )
         self.monitor = IPMonitor(
             self.paths,
             self.log,
@@ -48,6 +60,11 @@ class Application:
         self.httpd = None
         self._thread: threading.Thread | None = None
         self._stopped = False
+
+    @staticmethod
+    def _parse_market_sync() -> bool:
+        raw = (os.environ.get("IPMORPH_MARKET_SYNC") or "").strip().lower()
+        return raw not in ("0", "false", "no", "off", "disabled")
 
     @staticmethod
     def _parse_public_port() -> int | None:
@@ -88,6 +105,7 @@ class Application:
             daemon=True,
         )
         self._thread.start()
+        self.market_sync.start()
         self.log.info("web", f"Web 管理界面已启动：{self.url}")
         return self
 
@@ -96,6 +114,7 @@ class Application:
             self.httpd = create_http_server(self.host, self.port, self)
         if start_monitor:
             self.monitor.start()
+        self.market_sync.start()
         self.log.info("web", f"Web 管理界面已启动：{self.url}")
         try:
             self.httpd.serve_forever(poll_interval=0.3)
@@ -108,6 +127,10 @@ class Application:
         self._stopped = True
         try:
             self.monitor.stop()
+        except Exception:
+            pass
+        try:
+            self.market_sync.stop()
         except Exception:
             pass
         try:

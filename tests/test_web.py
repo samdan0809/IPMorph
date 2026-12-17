@@ -185,6 +185,7 @@ class WebApiTests(unittest.TestCase):
             port=0,
             password="test-password",
             fetcher_factory=lambda cfg: QueueFetcher(self.ip_queue),
+            market_sync=False,
         )
         self.app.start_background(start_monitor=False)
         self.base = "http://127.0.0.1:" + str(self.app.bound_port)
@@ -337,6 +338,49 @@ class WebApiTests(unittest.TestCase):
         status, ov, _ = self.client.request("GET", "/api/overview")
         self.assertEqual(ov["ip"], "8.8.4.4")
         self.assertFalse(ov["state"]["last_ok"])
+
+    def test_store_sync_endpoint_downloads_missing_plugin(self):
+        self.assertEqual(self.client.login()[0], 200)
+        status, store, _ = self.client.request("GET", "/api/store")
+        self.assertEqual(status, 200)
+        self.assertIn("market", store)
+        self.assertFalse(store["market"]["enabled"])
+
+        status, data, _ = self.client.request("POST", "/api/store/sync", {})
+        self.assertEqual(status, 400)
+        self.assertIn("禁用", data["error"])
+
+        manifest = {
+            "id": "remote-web-plugin",
+            "name": "远程市场插件",
+            "version": "1.0.0",
+            "entry": "plugin.py",
+            "events": ["ip.changed"],
+            "permissions": {"network": [], "storage": False},
+            "config_schema": [],
+        }
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            base = "IPMorph-main/plugin_store/remote-web-plugin/"
+            zf.writestr(base + "plugin.json", json.dumps(manifest, ensure_ascii=False))
+            zf.writestr(base + "plugin.py", "def run(ctx):\n    return {'ok': True, 'message': 'synced'}\n")
+        self.app.market_sync.enabled = True
+        self.app.market_sync._fetch = lambda url, timeout: buf.getvalue()
+
+        status, data, _ = self.client.request("POST", "/api/store/sync", {})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["result"]["added"], ["remote-web-plugin"])
+        self.assertTrue(data["market"]["enabled"])
+        self.assertIsNone(data["market"]["last_error"])
+        ids = [item["store_id"] for item in data["store"]]
+        self.assertIn("remote-web-plugin", ids)
+        item = next(i for i in data["store"] if i["store_id"] == "remote-web-plugin")
+        self.assertEqual(item["source"], "github")
+        self.assertFalse(item["installed"])
+
+        status, store, _ = self.client.request("GET", "/api/store")
+        self.assertEqual(status, 200)
+        self.assertIn("remote-web-plugin", [item["store_id"] for item in store["store"]])
 
     def test_store_install_auto_trigger_config_secret_and_uninstall(self):
         self.assertEqual(self.client.login()[0], 200)

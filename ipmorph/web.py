@@ -268,7 +268,29 @@ def make_handler(app):
                 return 200, {"ok": True, "plugins": app.plugins.list_plugins()}, {}
 
             if path == "/api/store" and method == "GET":
-                return 200, {"ok": True, "store": app.plugins.store_plugins()}, {}
+                return 200, {
+                    "ok": True,
+                    "store": app.plugins.store_plugins(),
+                    "market": app.market_sync.status(),
+                }, {}
+
+            if path == "/api/store/sync" and method == "POST":
+                if not app.market_sync.status().get("enabled"):
+                    raise HttpError(400, "插件市场自动同步已禁用（IPMORPH_MARKET_SYNC=0）")
+                result = app.market_sync.sync()
+                if not result.get("ok"):
+                    raise HttpError(502, "同步插件市场失败：" + str(result.get("error") or "未知错误"))
+                app.log.info(
+                    "web",
+                    f"已手动同步插件市场：新增 {len(result.get('added') or [])} 个，"
+                    f"更新 {len(result.get('updated') or [])} 个",
+                )
+                return 200, {
+                    "ok": True,
+                    "result": result,
+                    "store": app.plugins.store_plugins(),
+                    "market": app.market_sync.status(),
+                }, {}
 
             if path == "/api/plugins/install" and method == "POST":
                 data = self._json_body()
