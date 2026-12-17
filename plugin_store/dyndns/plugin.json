@@ -1,0 +1,56 @@
+{
+  "id": "dyndns",
+  "name": "DynDNS（Dyn）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过 Dyn（DynDNS）动态 DNS 更新协议同步主机记录：GET https://members.dyndns.org/nic/update（可选 /v3/update），Basic 认证（用户名 + 密码或 Updater Client Key），按 DynDNS2 返回码判断结果。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["dyndns.org"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "username",
+      "label": "Dyn 用户名",
+      "type": "string",
+      "required": true,
+      "placeholder": "Dyn 账号用户名",
+      "help": "Dyn 账号（DynID）用户名"
+    },
+    {
+      "key": "password",
+      "label": "密码 / Updater Client Key",
+      "type": "secret",
+      "required": true,
+      "help": "推荐在 Dyn 控制台为当前主机创建 Updater Client Key 并填写于此，避免使用账号主密码；仅保存在本机 0600 配置文件中并自动脱敏"
+    },
+    {
+      "key": "hostname",
+      "label": "主机名",
+      "type": "string",
+      "required": true,
+      "placeholder": "home.dyndns.org",
+      "help": "在 Dyn 中托管的动态域名完整主机名"
+    },
+    {
+      "key": "api_path",
+      "label": "更新接口路径",
+      "type": "select",
+      "options": ["/nic/update", "/v3/update"],
+      "default": "/nic/update",
+      "help": "默认使用 DynDNS2 兼容接口 /nic/update；如账号要求新版接口可切换为 /v3/update"
+    },
+    {
+      "key": "contact_email",
+      "label": "联系邮箱（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "you@example.com",
+      "help": "Dyn 建议在 User-Agent 中附带联系方式，留空则仅使用程序标识"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "freedns",
+  "name": "FreeDNS（afraid.org）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过 FreeDNS（afraid.org）动态更新地址同步域名解析，支持 Version 2 随机 Token 地址（sync.afraid.org/u/<token>/）与 Version 1 Direct URL（freedns.afraid.org/dynamic/update.php?<token>）。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["afraid.org"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "update_url",
+      "label": "FreeDNS 更新地址（含 Token）",
+      "type": "secret",
+      "required": true,
+      "placeholder": "https://sync.afraid.org/u/xxxxxxxxxxxxxxxx/",
+      "help": "登录 FreeDNS → Dynamic DNS 页面复制 Direct URL（v1）或 Version 2 随机 Token 地址（推荐，如 https://sync.afraid.org/u/<token>/），整段粘贴；该地址含更新密钥，会脱敏保存"
+    },
+    {
+      "key": "ip_param",
+      "label": "IP 传参方式",
+      "type": "select",
+      "options": ["auto", "myip", "address", "none"],
+      "default": "auto",
+      "help": "auto：v2 sync.afraid.org 地址追加 myip=<IP>，v1 update.php 地址追加 address=<IP>；也可手动指定参数名，或选 none 仅由服务端识别来源 IP"
+    }
+  ]
+}

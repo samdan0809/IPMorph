@@ -6,6 +6,7 @@
 - **插件化联动**：每个插件是独立的 Python 小插件包（`plugin.json` + `plugin.py`），在受限沙箱子进程中运行；安装后**立即自动触发一次**。
 - **内置阿里云防火墙插件**：IP 变化时自动同步阿里云 ECS 安全组入方向规则 —— 按当前公网 IP/32 放行指定端口，并清理描述匹配的旧 IP 规则。仅依赖 Python 标准库，无需安装阿里云 SDK。
 - **内置 10 款通知插件**：Server酱、Bark、钉钉、飞书、Telegram、PushPlus 推送加、Discord、微信（公众号模板消息）、企业微信群机器人、Webhook（HTTP POST/GET），IP 变化时自动推送通知。
+- **内置 9 款 DDNS 插件**：华为云 DNS、腾讯云 DNSPod、阿里云 DNS、花生壳、DNSPod（Token API）、FreeDNS、ChangeIP、DynDNS、No-IP，IP 变化时自动新增或更新对应域名的 A 记录。
 - **Web 管理 GUI**：登录鉴权、概览仪表盘、监听设置、插件管理（配置 / 启停 / 立即运行 / 运行记录 / 卸载）、插件市场与 ZIP 上传、运行日志。
 - **零第三方依赖**：核心与内置插件仅使用 Python 标准库，可直接运行。
 
@@ -267,6 +268,31 @@ python3 main.py --password '你的临时密码'      # 仅本次启动生效，�
 
 > 安全限制：所有插件网络请求均在沙箱内发出，仅允许 `http/https` 的 80/443 端口，禁止访问内网/回环/保留地址（如 `192.168.x.x`、`10.x.x.x`、`127.0.0.1`、`localhost`），且 URL 必须使用域名而非直接填写 IP。因此 Webhook 与 Bark 自建服务器不支持内网地址；其余插件仅允许访问对应服务商域名。Telegram 需要服务器能直连 `api.telegram.org`。
 
+## 内置 DDNS 插件
+
+插件市场内置以下 9 款 DDNS（动态域名解析）插件，均订阅 `ip.changed` 事件：检测到公网 IP 变化时自动把指定主机记录的 A 记录同步为当前公网 IP；安装后立即自动运行一次并弹出结果，也可在「插件管理」中手动「立即运行」。所有插件仅依赖 Python 标准库，运行前会校验当前 IP 必须为公网 IPv4（拒绝内网、回环、链路本地与保留地址）。
+
+| 插件 ID | 平台 | 更新方式与主要配置 |
+| --- | --- | --- |
+| `huawei-dns` | 华为云 DNS | AK/SK 签名（SDK-HMAC-SHA256），`AccessKey`、`SecretKey`、区域（默认 `cn-north-4`）、主域名、主机记录、TTL；自动查询公网 Zone 与 A 记录集，不存在时创建、存在则更新、已一致时跳过 |
+| `tencentcloud-dnspod` | 腾讯云 DNSPod | 腾讯云 API 3.0（TC3-HMAC-SHA256 签名），`SecretId`、`SecretKey`、主域名、主机记录、解析线路、TTL；调用 `DescribeRecordList / CreateRecord / ModifyRecord` |
+| `aliyun-dns` | 阿里云云解析 DNS | RPC 签名（HMAC-SHA1），`AccessKey ID`、`AccessKey Secret`、主域名、主机记录、TTL、解析线路；调用 `DescribeDomainRecords / AddDomainRecord / UpdateDomainRecord` |
+| `oray-huashengke` | 花生壳（贝锐 Oray） | `https://ddns.oray.com/ph/update`，Basic 认证（花生壳账号/密码）、`User-Agent: Oray`，配置花生壳域名；解析 `good` / `nochg` 及错误码 |
+| `dnspod` | DNSPod（经典 Token API） | `https://dnsapi.cn/` 表单接口，`Token ID`、`Token`、主域名、主机记录、解析线路、TTL、可选联系邮箱；调用 `Record.List / Record.Create / Record.Modify` |
+| `freedns` | FreeDNS（afraid.org） | 「FreeDNS 更新地址（含 Token）」（整段粘贴控制台复制的 Direct URL 或 v2 随机 Token 地址，自动脱敏保存）、`IP 传参方式`（`auto` / `myip` / `address` / `none`）；支持 v2 `sync.afraid.org/u/<token>/` 与 v1 `update.php?<token>` |
+| `changeip` | ChangeIP | `https://nic.changeip.com/nic/update`，Basic 认证（用户名/密码）+ 主机名 + `myip`；兼容 `200 Successful Update` 与 `good` / `nochg` 风格返回 |
+| `dyndns` | DynDNS（Dyn） | `https://members.dyndns.org/nic/update`（可切换 `/v3/update`），用户名 + 密码/Updater Client Key、主机名、可选联系邮箱；解析 `good/nochg/badauth/nohost/notfqdn/abuse/badagent/dnserr/911` 等返回码 |
+| `noip` | No-IP | `https://dynupdate.no-ip.com/nic/update`，用户名/邮箱或 DDNS Key、主机名、可选联系邮箱（用于组装 No-IP 要求的 User-Agent）；解析 `good/nochg/nohost/badauth/badagent/!donator/abuse/911` |
+
+通用行为与配置建议：
+
+- **幂等同步**：仅在 `ip.changed` 事件触发；记录已指向当前公网 IP 时直接返回「无需更新」，不调用写入接口。云 DNS 类插件（华为云、腾讯云、阿里云、DNSPod）在记录不存在时自动创建 A 记录，存在但 IP 不同则更新。
+- **权限最小化**：阿里云建议使用仅授予云解析 DNS 权限的 RAM 子账号（如 `AliyunDNSFullAccess` 或仅允许 `alidns:DescribeDomainRecords`、`alidns:AddDomainRecord`、`alidns:UpdateDomainRecord`）；腾讯云建议使用仅授予 DNSPod 权限的 CAM 子账号（如 `QcloudDNSPodFullAccess`）；华为云建议使用仅授予 DNS 权限的 IAM 用户。所有密码、Token、AccessKey/Secret 均通过 Web 界面填写，保存在权限 0600 的配置文件中，接口返回与运行日志自动脱敏。
+- **域名填写**：云 DNS 类的「主域名」填写 `example.com`（不带 `www`），「主机记录」填写 `www` 或 `@`（`@` 表示根域名）；花生壳 / ChangeIP / DynDNS / No-IP 填写完整主机名（如 `test.oray.com`、`home.dyndns.org`）。
+- **网络限制**：沙箱仅允许访问各平台对应域名（`myhuaweicloud.com`、`tencentcloudapi.com`、`aliyuncs.com`、`oray.com`、`dnsapi.cn`、`afraid.org`、`changeip.com`、`dyndns.org`、`no-ip.com` / `noip.com`），且强制直连不走系统代理；如果服务器必须通过代理才能出网，则无法使用这些 DDNS 插件。
+- **华为云区域**：接口域名为 `dns.<region>.myhuaweicloud.com`，请选择域名所在区域（如 `cn-north-4`、`cn-east-3`、`cn-south-1`）。
+- **DNSPod 与腾讯云 DNSPod 的区别**：`dnspod` 使用 DNSPod 控制台的 API Token（`dnsapi.cn` 经典接口）；`tencentcloud-dnspod` 使用腾讯云 CAM 的 `SecretId/SecretKey`（`dnspod.tencentcloudapi.com` API 3.0），请按域名实际托管平台选择其一。
+
 ## 上传自定义插件
 
 「插件市场」底部支持上传 `.zip` 插件包（最大 3MB，解压后最大 2MB，仅允许 `.py` / `.json` / `.md` / `.txt`）。插件包根目录需包含：
@@ -411,6 +437,15 @@ Manifest 字段：
 │   └── store.py                # 路径与 JSON 原子持久化
 ├── plugin_store/               # 内置插件市场
 │   ├── aliyun-firewall/        # 阿里云安全组防火墙插件
+│   ├── huawei-dns/             # 华为云 DNS（DDNS）
+│   ├── tencentcloud-dnspod/    # 腾讯云 DNSPod（DDNS）
+│   ├── aliyun-dns/             # 阿里云 DNS（DDNS）
+│   ├── oray-huashengke/        # 花生壳 DDNS
+│   ├── dnspod/                 # DNSPod Token API（DDNS）
+│   ├── freedns/                # FreeDNS（afraid.org，DDNS）
+│   ├── changeip/               # ChangeIP（DDNS）
+│   ├── dyndns/                 # DynDNS（Dyn，DDNS）
+│   ├── noip/                   # No-IP（DDNS）
 │   ├── serverchan/             # Server酱
 │   ├── bark/                   # Bark 推送（iOS）
 │   ├── dingtalk/               # 钉钉群机器人
@@ -425,7 +460,7 @@ Manifest 字段：
 │   ├── index.html
 │   ├── app.js
 │   └── style.css
-├── tests/                      # unittest 测试（90 项）
+├── tests/                      # unittest 测试（124 项）
 └── data/                       # 运行数据（首次启动自动创建，不进版本库）
     ├── config.json             # 监听与 Web 配置
     ├── state.json              # 当前 IP 与检测状态
@@ -450,6 +485,7 @@ python3 -m unittest discover -s tests -v
 - 监听器（变化检测、失败保留旧 IP、状态持久化、后台线程、暂停/恢复、配置校验、IP 文本解析）
 - 阿里云插件（RPC 签名与官方 SDK 交叉校验、规则规划、先增后删、幂等、添加失败保留旧规则、清理失败部分成功、输入错误、配置校验）
 - 通知插件（10 款插件的静态审计与契约、请求格式 / 签名 / 模板渲染与转义 / URL 与请求头校验 / 各平台错误码处理、微信 token 缓存与失效重试、沙箱内自动触发与缺失配置提示）
+- DDNS 插件（9 款插件的静态审计与契约、阿里云 RPC / 腾讯云 TC3 / 华为云 SDK-HMAC-SHA256 签名独立复算校验、查询 / 新建 / 更新 / 幂等跳过、返回值与错误码解析、配置与 IP 校验、沙箱内自动触发与缺失配置提示）
 - Web API（未登录 401、CSRF 403、登录限速 429、Cookie 标志、CSP/安全头、监听配置与检测接口、商店安装自动触发、配置密钥脱敏与保留、ZIP 上传安装自动触发、IP 变化事件异步分发、停用不触发、运行历史、恶意插件拒绝、413 大请求、并发运行 409、卸载清理）
 
 ## 常见问题
@@ -458,6 +494,11 @@ python3 -m unittest discover -s tests -v
 - **为什么通知插件提示「网络权限不足」或「禁止访问内网或保留地址」？** 插件沙箱仅允许 `http/https` 的 80/443 端口访问公网地址，禁止内网、回环、链路本地与保留地址，也禁止直接填写 IP 地址；请为 Webhook / Bark 使用公网域名，且不要填写非 80/443 端口。
 - **为什么 Telegram 推送提示无法连接？** 插件在沙箱内直连 `api.telegram.org`（不走系统代理），国内网络环境通常无法访问，需要部署在可直连 Telegram 的网络环境中。
 - **微信模板消息推送失败如何排查？** `errcode=40037` 检查模板 ID；`40003` 检查接收者 OpenID；`43004` 表示接收者尚未关注公众号。同时确认「模板字段映射（JSON）」中的字段名与公众号模板一致。
+- **DDNS 插件提示鉴权失败怎么办？** 说明已连上对应平台接口（沙箱网络与签名工作正常），请按平台排查：阿里云检查 AccessKey 是否启用及是否有云解析 DNS 权限；腾讯云检查 CAM 子账号 SecretId/SecretKey 与 DNSPod 权限；华为云检查 AK/SK 与「区域」是否和域名所在区域一致（接口域名为 `dns.<region>.myhuaweicloud.com`）；DNSPod 检查 Token ID/Token 是否配套且域名归属该账号；花生壳 / ChangeIP / DynDNS / No-IP 检查用户名与密码（推荐使用 Updater Client Key / DDNS Key）。
+- **云 DNS 插件提示找不到域名或 Zone？** 请确认域名托管在对应云厂商的公网 DNS（华为云需已创建公网 Zone 且域名状态正常），「主域名」填写 `example.com`（不带 `www`），「主机记录」填写 `www` 或 `@`；记录不存在时插件会自动创建 A 记录，无需手动预建。
+- **为什么 No-IP / DynDNS 建议填写联系邮箱？** No-IP 要求更新请求的 `User-Agent` 包含可识别的程序名与维护者联系方式，不符合规范可能被限流或封禁；Dyn 也建议附带联系邮箱。留空时会使用 `IPMorph IPMorph/1.0.0 https://github.com/samdan0809/IPMorph` / `IPMorph-DynDNS/1.0.0` 默认标识。
+- **FreeDNS 更新地址怎么填？** 登录 FreeDNS →「Dynamic DNS」页面：v1 复制 `Direct URL`（形如 `https://freedns.afraid.org/dynamic/update.php?<token>`）；推荐启用 Version 2 后复制随机 Token 地址（形如 `https://sync.afraid.org/u/<token>/`）。整段粘贴到「FreeDNS 更新地址（含 Token）」。`ip_param=auto` 时 v2 自动追加 `?myip=<IP>`、v1 自动追加 `&address=<IP>`；暂不支持 IPv6 地址（`v6.sync.afraid.org`）。
+- **DDNS 插件会把内网 IP 写入解析吗？** 不会。所有 DDNS 插件在更新前都会校验当前 IP 必须为公网 IPv4，内网、回环、链路本地与保留地址会被拒绝并返回失败结果。
 - **为什么刚安装通知插件就收到运行失败？** 安装后会自动触发一次运行；若未填写必填配置会失败并提示缺少项。可在「插件管理 → 配置」中补全后点击「保存并运行」，或重新安装并直接填好配置。
 - **如何修改管理员密码？** 停止服务后编辑 `data/admin_password.txt` 为新密码（至少保证一定强度），重新启动即可；或在启动时使用 `--password` / 环境变量 `IPMORPH_ADMIN_PASSWORD`。
 - **如何让服务常驻后台？** 可使用 `launchd`（macOS）、`systemd`（Linux）或 `nohup python3 main.py >/dev/null 2>&1 &` 等方式托管进程；数据目录请使用绝对路径。

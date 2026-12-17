@@ -1,0 +1,40 @@
+{
+  "id": "oray-huashengke",
+  "name": "花生壳 DDNS",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过花生壳（贝锐 Oray）HTTP 动态域名更新协议同步域名解析：GET /ph/update，使用账号密码 Basic 认证，返回 good 即更新成功、nochg 表示 IP 未变化。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["oray.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "username",
+      "label": "花生壳账号",
+      "type": "string",
+      "required": true,
+      "placeholder": "贝锐账号 / 手机号 / 邮箱",
+      "help": "登录花生壳/贝锐的账号；如使用花生壳客户端授权账号，请填写授权账号"
+    },
+    {
+      "key": "password",
+      "label": "花生壳密码",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "hostname",
+      "label": "花生壳域名",
+      "type": "string",
+      "required": true,
+      "placeholder": "test.oray.com",
+      "help": "已在花生壳开通动态域名解析的完整域名（如 test.vicp.net、test.oray.com）"
+    }
+  ]
+}

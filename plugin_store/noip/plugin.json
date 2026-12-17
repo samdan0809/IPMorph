@@ -1,0 +1,48 @@
+{
+  "id": "noip",
+  "name": "No-IP DDNS",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过 No-IP 动态 DNS 更新协议（https://dynupdate.no-ip.com/nic/update）同步主机记录：Basic 认证（账号密码或 DDNS Key），按 No-IP 规范设置 User-Agent，支持 good / nochg 及各类错误码解析。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["no-ip.com", "noip.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "username",
+      "label": "用户名 / DDNS Key 用户名",
+      "type": "string",
+      "required": true,
+      "placeholder": "注册邮箱或 DDNS Key 用户名",
+      "help": "No-IP 登录邮箱，或在控制台为动态域名生成的 DDNS Key 用户名（推荐）"
+    },
+    {
+      "key": "password",
+      "label": "密码 / DDNS Key 密码",
+      "type": "secret",
+      "required": true,
+      "help": "账号密码或对应 DDNS Key 的密码；仅保存在本机 0600 配置文件中并自动脱敏"
+    },
+    {
+      "key": "hostname",
+      "label": "主机名",
+      "type": "string",
+      "required": true,
+      "placeholder": "yourhost.ddns.net",
+      "help": "在 No-IP 创建的动态域名完整主机名；使用 DDNS Key 时也可填 all.ddnskey.com 更新该 Key 下全部域名"
+    },
+    {
+      "key": "contact_email",
+      "label": "联系邮箱（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "you@example.com",
+      "help": "No-IP 要求 User-Agent 附带维护者联系方式，建议填写邮箱，否则使用项目地址作为联系方式"
+    }
+  ]
+}

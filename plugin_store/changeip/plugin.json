@@ -1,0 +1,40 @@
+{
+  "id": "changeip",
+  "name": "ChangeIP DDNS",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过 ChangeIP.com 动态 DNS 更新协议（https://nic.changeip.com/nic/update）同步主机记录：Basic 认证，发送 hostname 与 myip，兼容 DynDNS 风格返回码。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 20,
+  "permissions": {
+    "network": ["changeip.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "username",
+      "label": "ChangeIP 用户名（账号邮箱）",
+      "type": "string",
+      "required": true,
+      "placeholder": "you@example.com",
+      "help": "ChangeIP 账号用户名（通常为注册邮箱）"
+    },
+    {
+      "key": "password",
+      "label": "ChangeIP 密码",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "hostname",
+      "label": "主机名",
+      "type": "string",
+      "required": true,
+      "placeholder": "home.changeip.com",
+      "help": "在 ChangeIP 控制台设置的动态域名（完整域名，不要包含 www 前缀，除非该记录本身包含 www）"
+    }
+  ]
+}

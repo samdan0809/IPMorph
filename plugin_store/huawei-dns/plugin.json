@@ -1,0 +1,67 @@
+{
+  "id": "huawei-dns",
+  "name": "华为云 DNS 解析",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后自动更新华为云公网 DNS 的 A 记录：自动查找域名 Zone 与记录集，不存在时创建，已存在则更新为当前公网 IP，已一致时跳过。请求使用华为云 AK/SK 签名（SDK-HMAC-SHA256），仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 30,
+  "permissions": {
+    "network": ["myhuaweicloud.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "access_key",
+      "label": "AccessKey（AK）",
+      "type": "string",
+      "required": true,
+      "placeholder": "华为云 IAM 用户 Access Key",
+      "help": "建议使用仅授予 DNS 权限（如 DNS FullAccess 或最小权限）的 IAM 用户 AK/SK"
+    },
+    {
+      "key": "secret_key",
+      "label": "SecretKey（SK）",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "region",
+      "label": "区域（Region）",
+      "type": "string",
+      "required": false,
+      "default": "cn-north-4",
+      "placeholder": "cn-north-4",
+      "help": "华为云 DNS 接口区域，例如 cn-north-4（华北-北京四）、cn-east-3（华东-上海一）、cn-south-1（华南-广州）"
+    },
+    {
+      "key": "domain",
+      "label": "主域名",
+      "type": "string",
+      "required": true,
+      "placeholder": "example.com",
+      "help": "已在华为云公网 DNS 托管的主域名"
+    },
+    {
+      "key": "sub_domain",
+      "label": "主机记录（子域名）",
+      "type": "string",
+      "required": true,
+      "default": "@",
+      "placeholder": "www 或 @",
+      "help": "如 www 表示 www.example.com；@ 表示根域名 example.com"
+    },
+    {
+      "key": "ttl",
+      "label": "TTL（秒）",
+      "type": "number",
+      "required": false,
+      "default": 300,
+      "min": 1,
+      "max": 86400
+    }
+  ]
+}

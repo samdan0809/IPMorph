@@ -1,0 +1,67 @@
+{
+  "id": "tencentcloud-dnspod",
+  "name": "腾讯云 DNSPod",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过腾讯云 DNSPod API 3.0（TC3-HMAC-SHA256 签名）自动新增或修改 A 记录：记录不存在时创建，已存在则更新为当前公网 IP，已一致时跳过。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 30,
+  "permissions": {
+    "network": ["tencentcloudapi.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "secret_id",
+      "label": "SecretId",
+      "type": "string",
+      "required": true,
+      "placeholder": "AKID...",
+      "help": "建议使用仅授予 DNSPod 权限（如 QcloudDNSPodFullAccess）的 CAM 子账号密钥"
+    },
+    {
+      "key": "secret_key",
+      "label": "SecretKey",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "domain",
+      "label": "主域名",
+      "type": "string",
+      "required": true,
+      "placeholder": "example.com",
+      "help": "已在腾讯云 DNSPod 托管的主域名"
+    },
+    {
+      "key": "sub_domain",
+      "label": "主机记录（子域名）",
+      "type": "string",
+      "required": true,
+      "default": "@",
+      "placeholder": "www 或 @",
+      "help": "如 www 表示 www.example.com；@ 表示根域名 example.com"
+    },
+    {
+      "key": "record_line",
+      "label": "解析线路（新增时使用）",
+      "type": "string",
+      "required": false,
+      "default": "默认",
+      "placeholder": "默认",
+      "help": "仅新增记录时使用；更新已有记录时会沿用原线路 ID"
+    },
+    {
+      "key": "ttl",
+      "label": "TTL（秒）",
+      "type": "number",
+      "required": false,
+      "default": 600,
+      "min": 1,
+      "max": 86400
+    }
+  ]
+}

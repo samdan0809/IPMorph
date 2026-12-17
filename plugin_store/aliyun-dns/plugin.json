@@ -1,0 +1,67 @@
+{
+  "id": "aliyun-dns",
+  "name": "阿里云 DNS 解析",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后自动更新阿里云云解析 DNS 的 A 记录：记录不存在时自动新增，已存在则更新为当前公网 IP，已一致时跳过。接口使用阿里云 RPC 签名（HMAC-SHA1），仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 30,
+  "permissions": {
+    "network": ["aliyuncs.com"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "access_key_id",
+      "label": "AccessKey ID",
+      "type": "string",
+      "required": true,
+      "placeholder": "LTAI...",
+      "help": "建议使用仅授予云解析 DNS 权限的 RAM 子账号 AccessKey，不要使用主账号密钥"
+    },
+    {
+      "key": "access_key_secret",
+      "label": "AccessKey Secret",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "domain",
+      "label": "主域名",
+      "type": "string",
+      "required": true,
+      "placeholder": "example.com",
+      "help": "已在阿里云云解析 DNS 托管的主域名"
+    },
+    {
+      "key": "sub_domain",
+      "label": "主机记录（子域名）",
+      "type": "string",
+      "required": true,
+      "default": "@",
+      "placeholder": "www 或 @",
+      "help": "如 www 表示 www.example.com；@ 表示根域名 example.com"
+    },
+    {
+      "key": "ttl",
+      "label": "TTL（秒）",
+      "type": "number",
+      "required": false,
+      "default": 600,
+      "min": 1,
+      "max": 86400
+    },
+    {
+      "key": "line",
+      "label": "解析线路（新增时使用）",
+      "type": "string",
+      "required": false,
+      "default": "default",
+      "placeholder": "default",
+      "help": "仅新增记录时使用，默认 default（默认线路）；更新已有记录时会保留原线路"
+    }
+  ]
+}

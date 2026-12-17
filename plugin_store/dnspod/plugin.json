@@ -1,0 +1,75 @@
+{
+  "id": "dnspod",
+  "name": "DNSPod（Token API）",
+  "version": "1.0.0",
+  "author": "IPMorph",
+  "description": "公网 IP 变化后通过 DNSPod 经典 Token API（dnsapi.cn）自动新增或更新 A 记录：记录不存在时创建，已存在则修改为当前公网 IP，已一致时跳过。仅依赖 Python 标准库。",
+  "entry": "plugin.py",
+  "api_version": 1,
+  "events": ["ip.changed"],
+  "timeout_seconds": 30,
+  "permissions": {
+    "network": ["dnsapi.cn"],
+    "storage": false
+  },
+  "config_schema": [
+    {
+      "key": "token_id",
+      "label": "Token ID",
+      "type": "string",
+      "required": true,
+      "placeholder": "123456",
+      "help": "在 DNSPod 控制台「用户中心 → 安全设置 → API Token」创建并获取 ID 与 Token"
+    },
+    {
+      "key": "token",
+      "label": "Token",
+      "type": "secret",
+      "required": true,
+      "help": "仅保存在本机权限 0600 的配置文件中，接口返回与运行日志中自动脱敏"
+    },
+    {
+      "key": "domain",
+      "label": "主域名",
+      "type": "string",
+      "required": true,
+      "placeholder": "example.com",
+      "help": "已在 DNSPod 托管的主域名"
+    },
+    {
+      "key": "sub_domain",
+      "label": "主机记录（子域名）",
+      "type": "string",
+      "required": true,
+      "default": "@",
+      "placeholder": "www 或 @",
+      "help": "如 www 表示 www.example.com；@ 表示根域名 example.com"
+    },
+    {
+      "key": "record_line",
+      "label": "解析线路（新增时使用）",
+      "type": "string",
+      "required": false,
+      "default": "默认",
+      "placeholder": "默认",
+      "help": "仅新增记录时使用；更新已有记录时会沿用原线路"
+    },
+    {
+      "key": "ttl",
+      "label": "TTL（秒）",
+      "type": "number",
+      "required": false,
+      "default": 600,
+      "min": 1,
+      "max": 86400
+    },
+    {
+      "key": "contact_email",
+      "label": "联系邮箱（可选）",
+      "type": "string",
+      "required": false,
+      "placeholder": "you@example.com",
+      "help": "DNSPod 建议在 User-Agent 中附带联系方式，留空则使用程序默认标识"
+    }
+  ]
+}
