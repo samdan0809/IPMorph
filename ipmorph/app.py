@@ -12,7 +12,7 @@ from .logbus import LogBus
 from .market import DEFAULT_INTERVAL_SECONDS, MarketSync
 from .monitor import IPMonitor
 from .plugins import PluginManager
-from .store import Paths
+from .store import Paths, resource_root
 from .web import create_http_server
 
 
@@ -29,7 +29,7 @@ class Application:
         market_fetcher=None,
         market_interval: float = DEFAULT_INTERVAL_SECONDS,
     ):
-        root = Path(project_root) if project_root else Path(__file__).resolve().parent.parent
+        root = Path(project_root) if project_root else resource_root()
         self.paths = Paths(root, data_dir)
         self.paths.ensure()
         self.config = ConfigManager(self.paths)

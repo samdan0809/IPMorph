@@ -228,6 +228,12 @@ def make_audit_hook(plugin_dir: str, data_dir: str, permissions: dict):
             rp = _realpath(p)
             if rp not in read_roots:
                 read_roots.append(rp)
+    # PyInstaller 打包后，导入内置模块时归档加载器会按需读取 exe 自身；
+    # 只把 exe 文件（而非其所在目录）加入只读白名单。
+    if getattr(sys, "frozen", False):
+        exe_path = _realpath(sys.executable)
+        if exe_path not in read_roots:
+            read_roots.append(exe_path)
     read_roots_t = _tuple(read_roots)
     system_dirs = _tuple(_realpath(d) if os.path.exists(d) else d for d in SYSTEM_READ_DIRS)
 

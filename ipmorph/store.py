@@ -4,10 +4,28 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import threading
 from pathlib import Path
 from typing import Any
+
+
+def is_frozen() -> bool:
+    """是否运行在 PyInstaller 打包后的可执行文件中。"""
+    return bool(getattr(sys, "frozen", False))
+
+
+def resource_root() -> Path:
+    """只读资源根目录：源码模式为项目目录，打包模式为 PyInstaller 解压目录。"""
+    if is_frozen():
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    return Path(__file__).resolve().parent.parent
+
+
+def data_root() -> Path:
+    """可写数据根目录：打包模式默认放在 exe 同级，避免落在临时解压目录。"""
+    return Path(sys.executable).resolve().parent if is_frozen() else resource_root()
 
 
 class Paths:
@@ -15,7 +33,12 @@ class Paths:
 
     def __init__(self, project_root: str | os.PathLike[str], data_dir: str | os.PathLike[str] | None = None):
         self.project_root = Path(project_root).resolve()
-        self.data_dir = Path(data_dir).resolve() if data_dir else self.project_root / "data"
+        if data_dir:
+            self.data_dir = Path(data_dir).resolve()
+        elif is_frozen():
+            self.data_dir = data_root() / "data"
+        else:
+            self.data_dir = self.project_root / "data"
         self.web_dir = self.project_root / "web"
         self.store_dir = self.project_root / "plugin_store"
         self.runner_path = Path(__file__).resolve().parent / "runner.py"

@@ -1,0 +1,92 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller==6.*
+
+      - name: Build exe
+        run: python -m PyInstaller --noconfirm --clean ipmorph.spec
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist\IPMorph.exe').Path
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw '版本检查失败' }
+
+          $env:IPMORPH_MARKET_SYNC = '0'
+          $env:NO_PROXY = '127.0.0.1,localhost'
+          $dataDir = Join-Path $pwd 'smoke-data'
+          $proc = Start-Process -FilePath $exe -ArgumentList @('--port', '18585', '--data-dir', $dataDir) -PassThru
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $code = & curl.exe -s -o NUL -w '%{http_code}' http://127.0.0.1:18585/healthz
+                if ($code -eq '200') { $ok = $true; break }
+              } catch {
+                if ($proc.HasExited) { break }
+              }
+            }
+            if (-not $ok) { throw 'healthz 检查失败' }
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Smoke test plugin runner
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist\IPMorph.exe').Path
+          $base = Join-Path $pwd 'runner-smoke'
+          $pluginDir = Join-Path $base 'plugin'
+          $dataDir = Join-Path $base 'data'
+          $payloadPath = Join-Path $base 'payload.json'
+          $resultPath = Join-Path $base 'result.json'
+          New-Item -ItemType Directory -Force -Path $pluginDir, $dataDir | Out-Null
+          $utf8 = New-Object Text.UTF8Encoding($false)
+          [IO.File]::WriteAllText((Join-Path $pluginDir 'plugin.py'), "import urllib.request`ndef run(ctx): return {`"ok`": True, `"message`": `"exe-runner-ok`"}", $utf8)
+          $payload = @{
+            plugin_dir = $pluginDir; data_dir = $dataDir; entry = 'plugin.py'; result_path = $resultPath
+            context = @{ event = 'ip.changed'; ip = '1.2.3.4' }; config = @{}; state = @{}
+            permissions = @{ storage = $true; network = @() }
+          } | ConvertTo-Json -Compress -Depth 10
+          [IO.File]::WriteAllText($payloadPath, $payload, $utf8)
+          cmd /c "type `"$payloadPath`" | `"$exe`" --runner"
+          $result = Get-Content $resultPath -Raw | ConvertFrom-Json
+          if (-not $result.ok) { throw "插件沙箱冒烟测试失败: $($result.error)" }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPMorph-windows-exe
+          path: dist/IPMorph.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach exe to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/IPMorph.exe
+          generate_release_notes: true

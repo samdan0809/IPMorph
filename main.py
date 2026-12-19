@@ -8,13 +8,19 @@ import os
 import signal
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+if TYPE_CHECKING:
+    from ipmorph.app import Application
+
+_ROOT_FROM_FILE = Path(__file__).resolve().parent
+if str(_ROOT_FROM_FILE) not in sys.path:
+    sys.path.insert(0, str(_ROOT_FROM_FILE))
 
 from ipmorph import __version__  # noqa: E402
-from ipmorph.app import Application  # noqa: E402
+from ipmorph.store import resource_root  # noqa: E402
+
+PROJECT_ROOT = resource_root()
 
 
 def print_banner(app: Application) -> None:
@@ -46,6 +52,16 @@ def print_banner(app: Application) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    if "--runner" in args_list:
+        # 打包后插件沙箱使用同一个 exe 启动内部执行器，不再装配 Web 服务。
+        from ipmorph.runner import main as runner_main
+
+        runner_main()
+        return 0
+
+    from ipmorph.app import Application  # noqa: E402 - runner 模式无需加载 Web 服务
+
     env_host = (os.environ.get("IPMORPH_HOST") or "").strip() or None
     env_data = (os.environ.get("IPMORPH_DATA_DIR") or "").strip() or None
     env_port_raw = (os.environ.get("IPMORPH_PORT") or "").strip()
@@ -65,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-dir", default=env_data, help="运行数据目录（优先级：--data-dir > IPMORPH_DATA_DIR > 项目下 data/）")
     parser.add_argument("--password", help="本次启动使用的管理端密码（等价于环境变量 IPMORPH_ADMIN_PASSWORD）")
     parser.add_argument("--version", action="version", version="IPMorph " + __version__)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(args_list)
 
     app = Application(
         project_root=PROJECT_ROOT,

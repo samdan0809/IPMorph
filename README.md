@@ -20,6 +20,24 @@
 | **Docker Run + GHCR 镜像** | 不想克隆仓库 | 一条命令直接拉取并运行 GHCR 镜像 |
 | **Docker Compose 本地构建** | 二次开发或无法访问 GHCR | 克隆源码后使用仓库内 `Dockerfile` 本地构建 |
 | **直接运行 Python** | 本机快速试用、二次开发 | 只需 Python 3.9+，无需 `pip install` |
+| **Windows exe** | Windows 本机免 Python 运行 | 从 GitHub Actions 制品或 Releases 下载 `IPMorph.exe`，双击即可 |
+
+## Windows exe
+
+无需安装 Python 与任何依赖。下载 `IPMorph.exe` 后放到任意目录双击运行，首次启动会在**控制台窗口**打印管理地址与自动生成的管理员密码。
+
+- 数据默认保存在 exe 同级的 `data/`（配置、插件、密钥、日志），升级时直接替换 exe 即可，数据不会丢失。
+- 支持全部命令行参数与环境变量，例如 `IPMorph.exe --port 9000 --data-dir D:\ipmorph-data`。
+- 内置插件市场、Web 静态资源均已打包进 exe；插件沙箱由同一个 exe 的内部执行器启动，功能与源码运行一致。
+- 打包由 `.github/workflows/build-windows-exe.yml` 自动完成：推送 `main` 或手动触发会产出 Actions 制品；推送 `v*` 标签会同时把 exe 附加到 GitHub Release。
+
+本地自行打包：
+
+```bash
+python -m pip install pyinstaller==6.*
+python -m PyInstaller --noconfirm --clean ipmorph.spec
+# 产物：dist/IPMorph.exe
+```
 
 ## Docker 部署（推荐）
 
@@ -164,7 +182,7 @@ python3 main.py
 首次启动会在终端打印管理界面地址与自动生成的管理员密码，例如：
 
 ```
-  IPMorph v1.0.0  ·  公网 IP 定时监听 + 插件化联动
+  IPMorph v1.0.1  ·  公网 IP 定时监听 + 插件化联动
   ==========================================================
   Web 管理界面 : http://127.0.0.1:8585
   管理员密码   : xxxxxxxxxxxx  （首次启动自动生成）

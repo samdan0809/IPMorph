@@ -39,7 +39,7 @@ from .sandbox import (
     validate_package_dir,
     validate_plugin_id,
 )
-from .store import JsonStore, Paths, read_json
+from .store import JsonStore, Paths, is_frozen, read_json
 
 TRIGGER_LABELS = {"monitor": "IP 变化监听", "install": "安装后自动触发", "manual": "手动运行"}
 MAX_RUN_HISTORY = 15
@@ -704,7 +704,7 @@ class PluginManager:
 
     def _spawn(self, payload: dict[str, Any], cwd: Path, timeout: float) -> tuple[bytes, bytes, bool]:
         env = {
-            "PATH": "/usr/bin:/bin",
+            "PATH": r"C:\Windows\System32;C:\Windows" if os.name == "nt" else "/usr/bin:/bin",
             "HOME": str(cwd),
             "TMPDIR": str(cwd),
             "LANG": "C.UTF-8",
@@ -713,7 +713,21 @@ class PluginManager:
             "NO_PROXY": "*",
             "no_proxy": "*",
         }
-        cmd = [sys.executable, "-I", "-S", str(self.paths.runner_path)]
+        if os.name == "nt":
+            env["SystemRoot"] = os.environ.get("SystemRoot", r"C:\Windows")
+            env["USERPROFILE"] = str(cwd)
+            env["TEMP"] = str(cwd)
+            env["TMP"] = str(cwd)
+            env["ComSpec"] = os.environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")
+        if is_frozen():
+            # PyInstaller onefile：复用父进程已解压目录，避免每个插件重复解压；
+            # 沙箱执行器通过 `--runner` 在同一个 exe 内分流。
+            for key in ("_PYI_APPLICATION_HOME_DIR", "_MEIPASS2", "_PYI_ARCHIVE_FILE", "_PYI_PARENT_PROCESS_LEVEL"):
+                if key in os.environ:
+                    env[key] = os.environ[key]
+            cmd = [sys.executable, "--runner"]
+        else:
+            cmd = [sys.executable, "-I", "-S", str(self.paths.runner_path)]
         proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -730,9 +744,14 @@ class PluginManager:
             )
         except subprocess.TimeoutExpired:
             timed_out = True
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
+            killed = False
+            if hasattr(os, "killpg"):
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    killed = True
+                except OSError:
+                    pass
+            if not killed:
                 try:
                     proc.kill()
                 except OSError:
